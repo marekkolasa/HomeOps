@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tasks>
+  <task>
+    <id>T-001</id>
+    <title>Zaplanować rodzinny weekend</title>
+    <description>Sprawdzić pogodę i wybrać wspólną aktywność na sobotę.</description>
+    <status>TODO</status>
+    <tags>rodzina, weekend</tags>
+    <predecessor></predecessor>
+    <successor>T-002</successor>
+    <related></related>
+    <create_date>2026-12-09</create_date>
+    <end_date></end_date>
+    <notes>Każdy może zaproponować jedną aktywność.</notes>
+  </task>
+  <task>
+    <id>T-002</id>
+    <title>Zrobić zakupy na wspólny obiad</title>
+    <description>Przygotować listę składników i kupić brakujące produkty.</description>
+    <status>IN_PROGRESS</status>
+    <tags>dom, zakupy</tags>
+    <predecessor>T-001</predecessor>
+    <successor></successor>
+    <related></related>
+    <create_date>2026-12-09</create_date>
+    <end_date></end_date>
+    <notes></notes>
+  </task>
+  <task>
+    <id>T-003</id>
+    <title>Odwiedzić nową ścieżkę rowerową</title>
+    <description>Pomysł na ciepły dzień — sprawdzić trasę odpowiednią dla dzieci.</description>
+    <status>IDEA</status>
+    <tags>rodzina, rowery</tags>
+    <predecessor></predecessor>
+    <successor></successor>
+    <related>T-001</related>
+    <create_date>2026-12-09</create_date>
+    <end_date></end_date>
+    <notes></notes>
+  </task>
+</tasks>

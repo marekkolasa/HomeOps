@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project>
+  <name>Family Ops</name>
+  <description>Wspólny rodzinny plan zadań i pomysłów.</description>
+  <batches>
+    <batch file="tasks_001.xml" count="3"/>
+  </batches>
+</project>

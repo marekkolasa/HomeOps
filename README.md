@@ -1,0 +1,38 @@
+# Family Ops
+
+Responsywna aplikacja statyczna (Vanilla JS) hostowana na GitHub Pages. Zadania przechowywane są jako XML w osobnym, prywatnym repozytorium GitHub; frontend komunikuje się z nim przez GitHub REST API.
+
+## Konfiguracja repozytorium danych
+
+1. Utwórz prywatne repozytorium GitHub i wgraj do jego katalogu głównego pliki `project.xml` oraz `tasks_001.xml` z folderu `data-seed/`.
+2. Repozytorium powinno mieć gałąź `main`. W `project.xml` sekcja `<batches>` zawiera paczki od najnowszej do najstarszej, a atrybut `count` określa liczbę zadań w pliku (maksymalnie 20).
+3. Wygeneruj **Fine-grained personal access token** w GitHub: ogranicz dostęp do tego repozytorium i przyznaj **Contents: Read and write**. Token jest używany bezpośrednio przez przeglądarkę do odczytu i zapisu plików.
+4. Otwórz wdrożoną stronę, podaj GitHub Owner, nazwę prywatnego repozytorium i PAT. Konfiguracja jest przechowywana w `localStorage` przeglądarki. Używaj zaufanego urządzenia; wylogowanie usuwa zapisany token z tej przeglądarki.
+
+**Bezpieczeństwo:** statyczny frontend nie ma serwera pośredniczącego, dlatego token nie może być tajny względem osoby korzystającej z tej przeglądarki ani skryptów uruchomionych w jej kontekście. Nie zapisuj tokena w plikach repozytorium, nie wklejaj go do publicznych zgłoszeń i ogranicz jego dostęp wyłącznie do prywatnego repozytorium danych. Dostęp do plików repozytorium kontroluj przez członkostwo i uprawnienia GitHub.
+
+## Format danych
+
+`project.xml` zawiera nazwę, opis i listę `<batch file="tasks_XXX.xml" count="N"/>`. Aplikacja ładuje dwie najnowsze paczki równolegle; przycisk „Załaduj starsze zadania” pobiera następną. Pliki paczek zawierają płaską listę `<task>` z polami `id`, `title`, `description`, `status`, `tags`, `predecessor`, `successor`, `related`, `create_date`, `end_date` oraz `notes`. Wartości list tagów i relacji są rozdzielane przecinkami.
+
+Po 20 wpisach nowa paczka `tasks_XXX.xml` jest tworzona automatycznie. Zmiany plików wykonywane są przez GitHub Contents API z SHA; przy konflikcie należy odświeżyć dane i ponowić zapis. Operacje GitHub REST API wymagają połączenia z internetem; service worker buforuje jedynie zasoby aplikacji.
+
+## GitHub Pages
+
+W repozytorium publicznego frontendu otwórz **Settings → Pages**, wybierz **Deploy from a branch**, gałąź `main` i katalog `/ (root)`, a następnie zapisz. Możesz też aktywować Pages z GitHub CLI:
+
+```sh
+gh api --method POST repos/OWNER/FRONTEND_REPO/pages \
+  -f 'source[branch]=main' \
+  -f 'source[path]=/'
+```
+
+W razie komunikatu, że Pages już skonfigurowano, sprawdź lub ustaw źródło poleceniem:
+
+```sh
+gh api --method PUT repos/OWNER/FRONTEND_REPO/pages \
+  -f 'source[branch]=main' \
+  -f 'source[path]=/'
+```
+
+Wdrożenie wymaga `index.html`, `manifest.json`, `icon.svg` i `sw.js` w katalogu głównym publicznego repozytorium.

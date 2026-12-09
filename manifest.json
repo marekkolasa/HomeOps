@@ -1,0 +1,19 @@
+{
+  "name": "Family Ops — rodzinny plan",
+  "short_name": "Family Ops",
+  "description": "Rodzinny pulpit do organizacji czasu i zadań.",
+  "lang": "pl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f6f2",
+  "theme_color": "#f5f6f2",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

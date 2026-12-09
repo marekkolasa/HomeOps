@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f2">
+  <meta name="description" content="Rodzinny pulpit do planowania zadań i wspólnego czasu.">
+  <title>Family Ops — rodzinny plan</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17231e;
+      --muted: #68746d;
+      --paper: #f5f6f2;
+      --surface: #fff;
+      --line: #e3e8e2;
+      --green: #245c43;
+      --green-dark: #194733;
+      --lime: #d7ed9f;
+      --orange: #e68a5b;
+      --shadow: 0 16px 42px rgb(25 48 36 / 8%);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .6; }
+    .hidden { display: none !important; }
+    .shell { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 21px 0; }
+    .brand { display: flex; gap: 11px; align-items: center; color: var(--ink); text-decoration: none; }
+    .brand-mark { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 14px; background: var(--green); color: white; }
+    .brand-mark svg { width: 23px; height: 23px; }
+    .brand-name { font-size: 15px; font-weight: 800; letter-spacing: -.03em; }
+    .brand-caption { margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    .icon-button, .quiet-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 650; }
+    .icon-button { width: 42px; padding: 0; }
+    .icon-button svg { width: 18px; height: 18px; }
+    .hero { display: flex; justify-content: space-between; align-items: end; gap: 20px; padding: 38px 0 25px; }
+    .eyebrow { margin: 0 0 8px; color: var(--green); font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); line-height: 1.04; letter-spacing: -.055em; }
+    .hero-copy { max-width: 520px; margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 1.6; }
+    .primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 0 17px; border: 0; border-radius: 13px; background: var(--green); color: #fff; font-weight: 750; box-shadow: 0 8px 18px rgb(36 92 67 / 17%); }
+    .primary-button:hover { background: var(--green-dark); }
+    .primary-button svg { width: 17px; height: 17px; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 28px; }
+    .summary-card { display: flex; align-items: center; gap: 13px; padding: 17px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); }
+    .summary-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; border-radius: 13px; background: #edf4e9; color: var(--green); }
+    .summary-icon.orange { background: #fff0e8; color: #a9522a; }
+    .summary-icon.purple { background: #f0edff; color: #6459a3; }
+    .summary-icon svg { width: 20px; height: 20px; }
+    .summary-number { font-size: 23px; font-weight: 800; letter-spacing: -.04em; }
+    .summary-label { margin-top: 2px; color: var(--muted); font-size: 12px; }
+    .workspace { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
+    .workspace-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px 0; }
+    .tabs { display: flex; gap: 5px; overflow-x: auto; }
+    .tab { position: relative; flex: 0 0 auto; padding: 12px 13px 15px; border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; }
+    .tab[aria-selected="true"] { color: var(--green); }
+    .tab[aria-selected="true"]::after { position: absolute; right: 12px; bottom: 0; left: 12px; height: 3px; border-radius: 3px 3px 0 0; background: var(--green); content: ""; }
+    .tab-count { margin-left: 5px; color: #87918a; font-size: 11px; }
+    .workspace-tools { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; }
+    .search { width: min(225px, 26vw); min-height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px; background: #fbfcfa; color: var(--ink); outline: none; font-size: 13px; }
+    .search:focus, input:focus, textarea:focus, select:focus { border-color: #80a58f; outline: 3px solid rgb(128 165 143 / 17%); }
+    .filter-strip { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 8px 20px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    .filter-strip:empty { display: none; }
+    .filter-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 9px; background: #edf4e9; color: var(--green); font-weight: 700; }
+    .filter-pill button { border: 0; background: transparent; color: inherit; font-size: 15px; line-height: 1; }
+    .task-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+    .task-card { min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: #fff; transition: border-color .15s, transform .15s; }
+    .task-card:hover { transform: translateY(-1px); border-color: #c9d6cb; }
+    .task-topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .task-id { color: #8a948d; font-size: 11px; font-weight: 750; letter-spacing: .04em; }
+    .status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+    .status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+    .status-TODO { background: #edf4e9; color: #356447; }
+    .status-IN_PROGRESS { background: #fff0e6; color: #a85b32; }
+    .status-IDEA { background: #f0edff; color: #665da1; }
+    .status-DONE, .status-REMOVED { background: #eef0ed; color: #68736b; }
+    .task-card h3 { margin: 10px 0 7px; font-size: 17px; line-height: 1.3; letter-spacing: -.025em; }
+    .task-description { display: -webkit-box; overflow: hidden; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+    .tag-row, .relations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px; }
+    .tag-chip, .relation-chip { padding: 5px 8px; border: 0; border-radius: 8px; background: #f2f4f1; color: #526057; font-size: 11px; font-weight: 650; }
+    .tag-chip:hover, .relation-chip:hover { background: #e5eee4; color: var(--green); }
+    .relation-chip { background: #edf4e9; color: var(--green); }
+    .relation-chip.unavailable { background: #f2f3f1; color: #7e8880; }
+    .task-footer { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-top: 15px; padding-top: 12px; border-top: 1px solid #f0f2ef; color: #859087; font-size: 11px; }
+    .task-actions { display: flex; gap: 6px; }
+    .small-action { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: #526057; font-size: 11px; font-weight: 700; }
+    .empty-state, .loading-state { padding: 52px 20px; text-align: center; color: var(--muted); }
+    .empty-state strong { display: block; margin-bottom: 7px; color: var(--ink); font-size: 16px; }
+    .load-more-wrap { display: flex; justify-content: center; padding: 0 16px 18px; }
+    .load-more { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; background: white; color: var(--green); font-size: 12px; font-weight: 750; }
+    .footer-note { padding: 20px 0 34px; color: #8a948d; text-align: center; font-size: 11px; }
+    .notice { margin: 0 0 14px; padding: 11px 13px; border: 1px solid #f0d7a8; border-radius: 12px; background: #fff9ec; color: #78551a; font-size: 12px; line-height: 1.5; }
+    .notice.error { border-color: #f0c2b9; background: #fff2ef; color: #8e3f30; }
+    .auth-view { display: grid; min-height: 100vh; place-items: center; padding: 24px; }
+    .auth-card { width: min(460px, 100%); padding: 28px; border: 1px solid var(--line); border-radius: 22px; background: white; box-shadow: var(--shadow); }
+    .auth-card h1 { margin: 22px 0 10px; font-size: 32px; }
+    .auth-card > p { margin: 0 0 21px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+    .form-field { display: grid; gap: 7px; margin: 14px 0; }
+    .form-field label { color: #455148; font-size: 12px; font-weight: 750; }
+    .form-field input, .form-field textarea, .form-field select { width: 100%; min-height: 43px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: #fbfcfa; color: var(--ink); }
+    .form-field textarea { min-height: 90px; resize: vertical; }
+    .form-hint { color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .auth-submit { width: 100%; margin-top: 8px; }
+    .modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: rgb(16 29 22 / 48%); }
+    .modal { width: min(620px, 100%); max-height: min(92vh, 920px); overflow: auto; padding: 22px; border-radius: 20px; background: white; box-shadow: 0 24px 80px rgb(0 0 0 / 22%); }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 14px; }
+    .modal-head h2 { margin: 0; font-size: 21px; letter-spacing: -.035em; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .form-field.full { grid-column: 1 / -1; }
+    .modal-actions { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-top: 18px; }
+    .modal-actions-right { display: flex; gap: 8px; }
+    .danger-button { min-height: 42px; padding: 0 13px; border: 1px solid #f0c2b9; border-radius: 11px; background: white; color: #9b4436; font-size: 12px; font-weight: 750; }
+    .toast { position: fixed; z-index: 30; right: 18px; bottom: 18px; max-width: min(420px, calc(100% - 36px)); padding: 13px 16px; border-radius: 13px; background: #1d3628; color: white; box-shadow: var(--shadow); font-size: 13px; line-height: 1.5; }
+    .preview { margin-top: 15px; padding: 14px; border-radius: 13px; background: #f5f7f3; }
+    .preview h3 { margin: 0 0 8px; font-size: 15px; }
+    .preview p { margin: 5px 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    @media (max-width: 720px) {
+      .hero { align-items: flex-start; flex-direction: column; padding-top: 26px; }
+      .hero .primary-button { width: 100%; }
+      .summary { gap: 8px; }
+      .summary-card { align-items: flex-start; flex-direction: column; gap: 10px; padding: 12px; }
+      .summary-icon { width: 35px; height: 35px; }
+      .summary-number { font-size: 20px; }
+      .workspace-head { align-items: stretch; flex-direction: column; gap: 4px; padding: 12px 13px 0; }
+      .workspace-tools { padding-bottom: 9px; }
+      .search { width: 100%; }
+      .workspace-tools .icon-button { flex: 0 0 42px; }
+      .task-list { grid-template-columns: 1fr; padding: 12px; }
+      .filter-strip { padding-inline: 13px; }
+    }
+    @media (max-width: 420px) {
+      .shell { width: calc(100% - 22px); }
+      .topbar { padding: 14px 0; }
+      .brand-caption { display: none; }
+      .quiet-button { width: 40px; padding: 0; overflow: hidden; font-size: 0; }
+      .quiet-button svg { width: 17px; height: 17px; }
+      .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .summary-card { min-height: 122px; }
+      .summary-label { font-size: 10px; line-height: 1.3; }
+      .form-grid { grid-template-columns: 1fr; }
+      .form-field.full { grid-column: auto; }
+      .modal { padding: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main id="authView" class="auth-view hidden">
+    <section class="auth-card" aria-labelledby="authTitle">
+      <a class="brand" href="./" aria-label="Family Ops — strona główna">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5 12 5l8 7.5M6.5 11v8h11v-8M10 19v-5h4v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span><span class="brand-name">family ops</span><span class="brand-caption">rodzinny plan w jednym miejscu</span></span>
+      </a>
+      <h1 id="authTitle">Połącz rodzinny plan</h1>
+      <p>Wskaż prywatne repozytorium GitHub, w którym przechowujesz rodzinne zadania w plikach XML.</p>
+      <div id="authError" class="notice error hidden" role="alert"></div>
+      <form id="authForm">
+        <div class="form-field"><label for="ownerInput">GitHub Owner (login lub organizacja)</label><input id="ownerInput" name="owner" autocomplete="username" required></div>
+        <div class="form-field"><label for="repoInput">Nazwa prywatnego repozytorium danych</label><input id="repoInput" name="repo" autocomplete="off" required></div>
+        <div class="form-field"><label for="tokenInput">Fine-grained Personal Access Token</label><input id="tokenInput" name="token" type="password" autocomplete="new-password" required><span class="form-hint">Wymagane uprawnienie Contents: Read and write tylko dla repozytorium danych.</span></div>
+        <div class="notice">Token będzie przechowywany lokalnie w tej przeglądarce. Nie udostępniaj go ani nie używaj tokena z szerszymi uprawnieniami.</div>
+        <button class="primary-button auth-submit" type="submit">Połącz repozytorium</button>
+      </form>
+    </section>
+  </main>
+
+  <div id="appView" class="hidden">
+    <header class="shell topbar">
+      <a class="brand" href="./" aria-label="Family Ops — strona główna">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5 12 5l8 7.5M6.5 11v8h11v-8M10 19v-5h4v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span><span class="brand-name">family ops</span><span id="repoCaption" class="brand-caption">rodzinny plan</span></span>
+      </a>
+      <div class="top-actions">
+        <button id="refreshButton" class="icon-button" type="button" aria-label="Odśwież dane" title="Odśwież dane"><svg viewBox="0 0 24 24" fill="none"><path d="M20 7v5h-5M4 17v-5h5m10.2-2A7.5 7.5 0 0 0 6.1 6.4L4 8m16 8-2.1 1.6A7.5 7.5 0 0 1 4.8 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="logoutButton" class="quiet-button" type="button" aria-label="Wyloguj i usuń zapisane dane"><svg viewBox="0 0 24 24" fill="none"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Wyloguj</button>
+      </div>
+    </header>
+    <main class="shell">
+      <section class="hero">
+        <div><p class="eyebrow">Razem łatwiej</p><h1 id="projectTitle">Rodzinny plan</h1><p class="hero-copy">Pomysły, codzienne sprawy i małe zwycięstwa — wszystko, co pomaga dobrze zorganizować wspólny czas.</p></div>
+        <button id="addTaskButton" class="primary-button" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14m-7-7h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Dodaj zadanie</button>
+      </section>
+      <div id="globalNotice" class="notice hidden" role="status"></div>
+      <section class="summary" aria-label="Podsumowanie zadań">
+        <article class="summary-card"><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div id="activeCount" class="summary-number">0</div><div class="summary-label">aktywne zadania</div></div></article>
+        <article class="summary-card"><span class="summary-icon orange"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v9l6 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div id="progressCount" class="summary-number">0</div><div class="summary-label">w trakcie</div></div></article>
+        <article class="summary-card"><span class="summary-icon purple"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 14.8 8.7 21 9.6l-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><div><div id="ideaCount" class="summary-number">0</div><div class="summary-label">pomysły w backlogu</div></div></article>
+      </section>
+      <section class="workspace" aria-label="Lista zadań">
+        <div class="workspace-head">
+          <div class="tabs" role="tablist" aria-label="Widoki zadań">
+            <button class="tab" id="tab-active" type="button" role="tab" aria-selected="true" data-view="active">Aktywne <span class="tab-count" id="activeTabCount"></span></button>
+            <button class="tab" id="tab-backlog" type="button" role="tab" aria-selected="false" data-view="backlog">Backlog <span class="tab-count" id="backlogTabCount"></span></button>
+            <button class="tab" id="tab-archive" type="button" role="tab" aria-selected="false" data-view="archive">Archiwum <span class="tab-count" id="archiveTabCount"></span></button>
+          </div>
+          <div class="workspace-tools"><input id="searchInput" class="search" type="search" placeholder="Szukaj zadań…" aria-label="Szukaj zadań"><button id="refreshMobileButton" class="icon-button hidden" type="button" aria-label="Odśwież dane">↻</button></div>
+        </div>
+        <div id="filterStrip" class="filter-strip"></div>
+        <div id="taskList" class="task-list" aria-live="polite"></div>
+        <div class="load-more-wrap"><button id="loadMoreButton" class="load-more hidden" type="button">Załaduj starsze zadania</button></div>
+      </section>
+      <footer class="footer-note">Dane zapisane w prywatnym repozytorium GitHub rodziny.</footer>
+    </main>
+  </div>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script>
+    (() => {
+      "use strict";
+      const STORAGE_KEY = "family-ops-config";
+      const BATCH_LIMIT = 20;
+      const state = {
+        config: null, project: null, projectSha: null, batches: [], tasks: [],
+        loadedBatchNames: new Set(), batchRecords: new Map(), view: "active",
+        tagFilter: "", loading: false, saving: false, loadIndex: 0, toastTimer: null
+      };
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
+      const today = () => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      };
+      const splitList = value => String(value || "").split(/[,;\n]/).map(item => item.trim()).filter(Boolean);
+      const normalizeStatus = value => ["IDEA", "TODO", "IN_PROGRESS", "DONE", "REMOVED"].includes(value) ? value : "IDEA";
+      const statusLabel = status => ({ IDEA: "POMYSŁ", TODO: "DO ZROBIENIA", IN_PROGRESS: "W TRAKCIE", DONE: "GOTOWE", REMOVED: "USUNIĘTE" })[status] || status;
+      const dateLabel = value => value ? new Date(`${value}T00:00:00`).toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: "numeric" }) : "";
+      const isAuth = () => Boolean(state.config?.owner && state.config?.repo && state.config?.token);
+
+      function showToast(message) {
+        const toast = $("#toast");
+        toast.textContent = message;
+        toast.classList.remove("hidden");
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => toast.classList.add("hidden"), 4600);
+      }
+
+      function showGlobalNotice(message, isError = false) {
+        const notice = $("#globalNotice");
+        notice.textContent = message;
+        notice.classList.toggle("error", isError);
+        notice.classList.remove("hidden");
+      }
+
+      function apiUrl(path) {
+        const safePath = path.split("/").map(segment => encodeURIComponent(segment)).join("/");
+        return `https://api.github.com/repos/${encodeURIComponent(state.config.owner)}/${encodeURIComponent(state.config.repo)}/contents/${safePath}`;
+      }
+
+      async function githubRequest(path, options = {}) {
+        const headers = {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${state.config.token}`,
+          "X-GitHub-Api-Version": "2022-11-28",
+          ...(options.headers || {})
+        };
+        const response = await fetch(apiUrl(path), { ...options, headers });
+        if (!response.ok) {
+          let details = "";
+          try { details = (await response.json()).message || ""; } catch {}
+          const error = new Error(`GitHub API (${response.status})${details ? `: ${details}` : ""}`);
+          error.status = response.status;
+          throw error;
+        }
+        return response.status === 204 ? null : response.json();
+      }
+
+      function decodeBase64(content) {
+        const binary = atob(content.replace(/\s/g, ""));
+        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      }
+
+      function encodeBase64(text) {
+        const bytes = new TextEncoder().encode(text);
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        return btoa(binary);
+      }
+
+      function xmlText(element, selector) {
+        return element.querySelector(selector)?.textContent?.trim() || "";
+      }
+
+      function parseXml(text, rootName) {
+        const documentXml = new DOMParser().parseFromString(text, "application/xml");
+        if (documentXml.querySelector("parsererror") || documentXml.documentElement.tagName !== rootName) {
+          throw new Error(`Nieprawidłowy format XML (${rootName}).`);
+        }
+        return documentXml;
+      }
+
+      function parseProject(text) {
+        const xml = parseXml(text, "project");
+        const batches = [...xml.querySelectorAll("batches > batch")].map(node => ({
+          file: node.getAttribute("file") || node.querySelector("file")?.textContent?.trim() || "",
+          count: Number(node.getAttribute("count") || node.querySelector("count")?.textContent || 0)
+        })).filter(batch => /^[\w.-]+\.xml$/.test(batch.file));
+        return {
+          name: xmlText(xml, "project > name") || "Rodzinny plan",
+          description: xmlText(xml, "project > description"),
+          batches
+        };
+      }
+
+      function parseTasks(text) {
+        const xml = parseXml(text, "tasks");
+        return [...xml.querySelectorAll("tasks > task")].map(node => ({
+          id: xmlText(node, "id"),
+          title: xmlText(node, "title"),
+          description: xmlText(node, "description"),
+          status: normalizeStatus(xmlText(node, "status")),
+          tags: splitList(xmlText(node, "tags")),
+          predecessor: splitList(xmlText(node, "predecessor")),
+          successor: splitList(xmlText(node, "successor")),
+          related: splitList(xmlText(node, "related")),
+          create_date: xmlText(node, "create_date"),
+          end_date: xmlText(node, "end_date"),
+          notes: xmlText(node, "notes")
+        })).filter(task => task.id && task.title);
+      }
+
+      function xmlEscape(value) {
+        return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+      }
+
+      function serializeTask(task) {
+        const field = (name, value) => `    <${name}>${xmlEscape(Array.isArray(value) ? value.join(", ") : value)}</${name}>`;
+        return [
+          "  <task>", field("id", task.id), field("title", task.title), field("description", task.description),
+          field("status", task.status), field("tags", task.tags), field("predecessor", task.predecessor),
+          field("successor", task.successor), field("related", task.related), field("create_date", task.create_date),
+          field("end_date", task.end_date), field("notes", task.notes), "  </task>"
+        ].join("\n");
+      }
+
+      function serializeBatch(tasks) {
+        return `<?xml version="1.0" encoding="UTF-8"?>\n<tasks>\n${tasks.map(serializeTask).join("\n")}\n</tasks>\n`;
+      }
+
+      function serializeProject(project) {
+        const batchesXml = project.batches.map(batch => `    <batch file="${xmlEscape(batch.file)}" count="${batch.count}"/>`).join("\n");
+        return `<?xml version="1.0" encoding="UTF-8"?>\n<project>\n  <name>${xmlEscape(project.name)}</name>\n  <description>${xmlEscape(project.description || "")}</description>\n  <batches>\n${batchesXml}\n  </batches>\n</project>\n`;
+      }
+
+      async function getFile(path) {
+        const data = await githubRequest(path);
+        return { text: decodeBase64(data.content), sha: data.sha };
+      }
+
+      async function putFile(path, text, sha, message) {
+        const payload = { message, content: encodeBase64(text), branch: "main" };
+        if (sha) payload.sha = sha;
+        const result = await githubRequest(path, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        return result.content.sha;
+      }
+
+      function setBusy(busy) {
+        state.loading = busy;
+        $("#refreshButton").disabled = busy || state.saving;
+        $("#addTaskButton").disabled = busy || state.saving;
+        $("#loadMoreButton").disabled = busy || state.saving;
+        $("#refreshButton").setAttribute("aria-label", busy ? "Odświeżanie danych" : "Odśwież dane");
+      }
+
+      async function refreshData() {
+        if (!isAuth() || state.loading || state.saving) return;
+        setBusy(true);
+        $("#taskList").innerHTML = '<div class="loading-state">Pobieranie rodzinnego planu…</div>';
+        $("#globalNotice").classList.add("hidden");
+        try {
+          const projectFile = await getFile("project.xml");
+          state.project = parseProject(projectFile.text);
+          state.projectSha = projectFile.sha;
+          state.batches = state.project.batches;
+          state.tasks = [];
+          state.batchRecords.clear();
+          state.loadedBatchNames.clear();
+          state.loadIndex = 0;
+          $("#projectTitle").textContent = state.project.name;
+          $("#repoCaption").textContent = `${state.config.owner}/${state.config.repo}`;
+          if (!state.batches.length) {
+            showGlobalNotice("project.xml nie zawiera żadnych paczek. Dodaj listę <batch file=\"tasks_001.xml\" count=\"0\"/> do sekcji <batches>.", true);
+            render();
+            return;
+          }
+          await loadNextBatches(2);
+          render();
+        } catch (error) {
+          $("#taskList").innerHTML = "";
+          showGlobalNotice(`Nie udało się pobrać danych: ${error.message}. Sprawdź token, uprawnienie Contents i plik project.xml.`, true);
+          if (error.status === 401 || error.status === 403) {
+            $("#globalNotice").textContent += " Token może być nieprawidłowy albo nie mieć dostępu do prywatnego repozytorium.";
+          }
+        } finally {
+          setBusy(false);
+          updateLoadMore();
+        }
+      }
+
+      async function loadNextBatches(amount = 1) {
+        const pending = state.batches.slice(state.loadIndex, state.loadIndex + amount);
+        if (!pending.length) return;
+        const results = await Promise.all(pending.map(async batch => {
+          const file = await getFile(batch.file);
+          return { batch, file, tasks: parseTasks(file.text) };
+        }));
+        for (const result of results) {
+          if (state.loadedBatchNames.has(result.batch.file)) continue;
+          state.loadedBatchNames.add(result.batch.file);
+          state.batchRecords.set(result.batch.file, { sha: result.file.sha, tasks: result.tasks });
+          state.tasks.push(...result.tasks.map(task => ({ ...task, _batch: result.batch.file })));
+        }
+        state.loadIndex += pending.length;
+      }
+
+      async function loadOlder() {
+        if (state.loading || state.loadIndex >= state.batches.length) return;
+        setBusy(true);
+        $("#loadMoreButton").textContent = "Wczytywanie…";
+        try {
+          await loadNextBatches(1);
+          render();
+        } catch (error) {
+          showGlobalNotice(`Nie udało się załadować starszej paczki: ${error.message}`, true);
+        } finally {
+          setBusy(false);
+          $("#loadMoreButton").textContent = "Załaduj starsze zadania";
+          updateLoadMore();
+        }
+      }
+
+      function updateLoadMore() {
+        const button = $("#loadMoreButton");
+        button.classList.toggle("hidden", !state.batches.length || state.loadIndex >= state.batches.length);
+        button.disabled = state.loading || state.saving;
+      }
+
+      function viewTasks() {
+        let tasks = state.tasks.filter(task => {
+          if (state.view === "active") return task.status === "TODO" || task.status === "IN_PROGRESS";
+          if (state.view === "backlog") return task.status === "IDEA";
+          return task.status === "DONE" || task.status === "REMOVED";
+        });
+        if (state.tagFilter) tasks = tasks.filter(task => task.tags.some(tag => tag.toLowerCase() === state.tagFilter.toLowerCase()));
+        const query = $("#searchInput").value.trim().toLowerCase();
+        if (query) tasks = tasks.filter(task => [task.title, task.description, task.id, task.tags.join(" "), task.notes].join(" ").toLowerCase().includes(query));
+        return tasks;
+      }
+
+      function renderRelation(taskId, relationType) {
+        const found = state.tasks.find(item => item.id === taskId);
+        const label = found ? `${found.id} · ${statusLabel(found.status)}` : taskId;
+        return `<button type="button" class="relation-chip${found ? "" : " unavailable"}" data-relation-id="${escapeHtml(taskId)}" aria-label="${escapeHtml(`${relationType}: ${label}`)}">${escapeHtml(label)}</button>`;
+      }
+
+      function renderCard(task) {
+        const tags = task.tags.map(tag => `<button class="tag-chip" type="button" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join("");
+        const relations = [
+          ...task.predecessor.map(id => renderRelation(id, "Poprzednik")),
+          ...task.successor.map(id => renderRelation(id, "Następnik")),
+          ...task.related.map(id => renderRelation(id, "Powiązane"))
+        ].join("");
+        const date = task.end_date ? `Koniec: ${dateLabel(task.end_date)}` : `Dodano: ${dateLabel(task.create_date)}`;
+        return `<article class="task-card" data-card-id="${escapeHtml(task.id)}">
+          <div class="task-topline"><span class="task-id">${escapeHtml(task.id)}</span><span class="status status-${task.status}">${statusLabel(task.status)}</span></div>
+          <h3>${escapeHtml(task.title)}</h3>
+          ${task.description ? `<p class="task-description">${escapeHtml(task.description)}</p>` : ""}
+          ${tags ? `<div class="tag-row" aria-label="Tagi">${tags}</div>` : ""}
+          ${relations ? `<div class="relations" aria-label="Powiązane zadania">${relations}</div>` : ""}
+          <div class="task-footer"><span>${escapeHtml(date)}</span><div class="task-actions"><button class="small-action" type="button" data-edit-id="${escapeHtml(task.id)}">Edytuj</button></div></div>
+        </article>`;
+      }
+
+      function render() {
+        if (!state.project) return;
+        const counts = {
+          active: state.tasks.filter(task => task.status === "TODO" || task.status === "IN_PROGRESS").length,
+          progress: state.tasks.filter(task => task.status === "IN_PROGRESS").length,
+          backlog: state.tasks.filter(task => task.status === "IDEA").length,
+          archive: state.tasks.filter(task => task.status === "DONE" || task.status === "REMOVED").length
+        };
+        $("#activeCount").textContent = counts.active;
+        $("#progressCount").textContent = counts.progress;
+        $("#ideaCount").textContent = counts.backlog;
+        $("#activeTabCount").textContent = counts.active;
+        $("#backlogTabCount").textContent = counts.backlog;
+        $("#archiveTabCount").textContent = counts.archive;
+        document.querySelectorAll(".tab").forEach(tab => tab.setAttribute("aria-selected", String(tab.dataset.view === state.view)));
+        const cards = viewTasks();
+        const list = $("#taskList");
+        if (cards.length) list.innerHTML = cards.map(renderCard).join("");
+        else {
+          const title = state.tagFilter ? "Brak zadań z tym tagiem" : state.view === "active" ? "Tu na razie spokojnie" : state.view === "backlog" ? "Brak pomysłów w backlogu" : "Archiwum jest puste";
+          list.innerHTML = `<div class="empty-state"><strong>${title}</strong>${state.tagFilter ? "Zmień tag lub wyczyść filtr." : "Dodaj zadanie albo wybierz inny widok."}</div>`;
+        }
+        $("#filterStrip").innerHTML = state.tagFilter ? `<span>Filtr:</span><span class="filter-pill">#${escapeHtml(state.tagFilter)}<button type="button" id="clearTagFilter" aria-label="Usuń filtr tagu">×</button></span>` : "";
+        updateLoadMore();
+      }
+
+      function openTaskForm(task = null) {
+        const isNew = !task;
+        const value = task || {
+          id: "", title: "", description: "", status: "TODO", tags: [], predecessor: [],
+          successor: [], related: [], create_date: today(), end_date: "", notes: ""
+        };
+        const listValue = field => value[field].join(", ");
+        $("#modalRoot").innerHTML = `<div class="modal-backdrop" id="modalBackdrop">
+          <section class="modal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+            <div class="modal-head"><h2 id="taskModalTitle">${isNew ? "Nowe zadanie" : "Edytuj zadanie"}</h2><button class="icon-button" id="closeTaskModal" type="button" aria-label="Zamknij">×</button></div>
+            <form id="taskForm">
+              <div class="form-grid">
+                <div class="form-field full"><label for="taskTitle">Nazwa zadania *</label><input id="taskTitle" name="title" maxlength="160" required value="${escapeHtml(value.title)}"></div>
+                <div class="form-field full"><label for="taskDescription">Opis szczegółowy</label><textarea id="taskDescription" name="description">${escapeHtml(value.description)}</textarea></div>
+                <div class="form-field"><label for="taskStatus">Status</label><select id="taskStatus" name="status">${[["IDEA", "Pomysł (IDEA)"], ["TODO", "Do zrobienia (TODO)"], ["IN_PROGRESS", "W trakcie (IN_PROGRESS)"], ["DONE", "Zrobione (DONE)"], ["REMOVED", "Usunięte (REMOVED)"]].map(([key, label]) => `<option value="${key}"${value.status === key ? " selected" : ""}>${label}</option>`).join("")}</select></div>
+                <div class="form-field"><label for="taskTags">Tagi</label><input id="taskTags" name="tags" value="${escapeHtml(listValue("tags"))}" placeholder="dom, zakupy"></div>
+                <div class="form-field"><label for="taskPredecessor">Poprzednik ID</label><input id="taskPredecessor" name="predecessor" value="${escapeHtml(listValue("predecessor"))}" placeholder="T-001, T-002"></div>
+                <div class="form-field"><label for="taskSuccessor">Następnik ID</label><input id="taskSuccessor" name="successor" value="${escapeHtml(listValue("successor"))}"></div>
+                <div class="form-field full"><label for="taskRelated">Powiązane ID</label><input id="taskRelated" name="related" value="${escapeHtml(listValue("related"))}"></div>
+                <div class="form-field"><label for="taskCreateDate">Data utworzenia</label><input id="taskCreateDate" name="create_date" type="date" value="${escapeHtml(value.create_date || today())}"></div>
+                <div class="form-field"><label for="taskEndDate">Data zakończenia</label><input id="taskEndDate" name="end_date" type="date" value="${escapeHtml(value.end_date)}"></div>
+                <div class="form-field full"><label for="taskNotes">Dodatkowe uwagi</label><textarea id="taskNotes" name="notes">${escapeHtml(value.notes)}</textarea></div>
+              </div>
+              <div class="modal-actions">
+                ${!isNew && value.status !== "REMOVED" ? `<button id="removeTaskButton" class="danger-button" type="button">Przenieś do archiwum</button>` : "<span></span>"}
+                <div class="modal-actions-right"><button class="quiet-button" id="cancelTaskButton" type="button">Anuluj</button><button class="primary-button" id="saveTaskButton" type="submit">Zapisz zadanie</button></div>
+              </div>
+            </form>
+          </section></div>`;
+        $("#taskTitle").focus();
+        $("#closeTaskModal").addEventListener("click", closeTaskForm);
+        $("#cancelTaskButton").addEventListener("click", closeTaskForm);
+        $("#modalBackdrop").addEventListener("click", event => { if (event.target.id === "modalBackdrop") closeTaskForm(); });
+        $("#taskForm").addEventListener("submit", event => saveTask(event, task));
+        $("#taskStatus").addEventListener("change", event => {
+          const endDate = $("#taskEndDate");
+          if (["DONE", "REMOVED"].includes(event.target.value) && !endDate.value) endDate.value = today();
+          if (["TODO", "IN_PROGRESS", "IDEA"].includes(event.target.value)) endDate.value = "";
+        });
+        $("#removeTaskButton")?.addEventListener("click", () => {
+          $("#taskStatus").value = "REMOVED";
+          if (!$("#taskEndDate").value) $("#taskEndDate").value = today();
+          $("#taskForm").requestSubmit();
+        });
+      }
+
+      function closeTaskForm() {
+        if (!state.saving) $("#modalRoot").innerHTML = "";
+      }
+
+      function formTask(form, existing) {
+        const values = new FormData(form);
+        const status = normalizeStatus(values.get("status"));
+        let endDate = String(values.get("end_date") || "");
+        if (["DONE", "REMOVED"].includes(status) && !endDate) endDate = today();
+        if (["IDEA", "TODO", "IN_PROGRESS"].includes(status)) endDate = "";
+        return {
+          id: existing?.id || `T-${Date.now().toString(36).toUpperCase()}`,
+          title: String(values.get("title") || "").trim(),
+          description: String(values.get("description") || "").trim(),
+          status,
+          tags: splitList(values.get("tags")),
+          predecessor: splitList(values.get("predecessor")),
+          successor: splitList(values.get("successor")),
+          related: splitList(values.get("related")),
+          create_date: String(values.get("create_date") || today()),
+          end_date: endDate,
+          notes: String(values.get("notes") || "").trim()
+        };
+      }
+
+      function findBatchRecord(name) {
+        return state.batchRecords.get(name);
+      }
+
+      async function saveTask(event, existing) {
+        event.preventDefault();
+        if (state.saving) return;
+        const form = event.currentTarget;
+        const task = formTask(form, existing);
+        if (!task.title) return;
+        state.saving = true;
+        const button = $("#saveTaskButton");
+        button.disabled = true;
+        button.textContent = "Zapisywanie…";
+        $("#refreshButton").disabled = true;
+        $("#addTaskButton").disabled = true;
+        try {
+          if (existing) {
+            const batchName = existing._batch;
+            const record = findBatchRecord(batchName);
+            if (!record) throw new Error("Nie znaleziono załadowanej paczki tego zadania. Odśwież dane i spróbuj ponownie.");
+            const updated = record.tasks.map(item => item.id === existing.id ? task : item);
+            const sha = await putFile(batchName, serializeBatch(updated), record.sha, `Aktualizacja ${task.id}`);
+            record.sha = sha;
+            record.tasks = updated;
+            state.tasks = state.tasks.map(item => item.id === task.id ? { ...task, _batch: batchName } : item);
+          } else {
+            await createTask(task);
+          }
+          state.saving = false;
+          closeTaskForm();
+          render();
+          showToast(existing ? "Zadanie zostało zapisane." : "Dodano nowe zadanie.");
+        } catch (error) {
+          showGlobalNotice(`Nie udało się zapisać zadania: ${error.message}. Jeśli zmiany w repozytorium były równoległe, odśwież dane i spróbuj ponownie.`, true);
+        } finally {
+          state.saving = false;
+          if ($("#saveTaskButton")) {
+            $("#saveTaskButton").disabled = false;
+            $("#saveTaskButton").textContent = "Zapisz zadanie";
+          }
+          setBusy(false);
+          updateLoadMore();
+        }
+      }
+
+      async function createTask(task) {
+        const newest = state.project.batches[0];
+        let target = newest || { file: "tasks_001.xml", count: 0 };
+        let record;
+        const isNewBatch = !newest || newest.count >= BATCH_LIMIT;
+        if (newest && newest.count >= BATCH_LIMIT) {
+          const lastNumber = Math.max(0, ...state.project.batches.map(batch => Number((batch.file.match(/tasks_(\d+)\.xml/) || [])[1] || 0)));
+          target = { file: `tasks_${String(lastNumber + 1).padStart(3, "0")}.xml`, count: 0 };
+          record = { sha: null, tasks: [] };
+        } else if (!newest) {
+          record = { sha: null, tasks: [] };
+        } else {
+          record = state.batchRecords.get(newest.file);
+          if (!record) {
+            const fetched = await getFile(newest.file);
+            record = { sha: fetched.sha, tasks: parseTasks(fetched.text) };
+          }
+        }
+        const nextTasks = [...record.tasks, task];
+        const newSha = await putFile(target.file, serializeBatch(nextTasks), record.sha, `Dodanie ${task.id}`);
+        const updatedBatches = state.project.batches.filter(batch => batch.file !== target.file);
+        updatedBatches.unshift({ file: target.file, count: nextTasks.length });
+        const nextProject = { ...state.project, batches: updatedBatches };
+        try {
+          const newProjectSha = await putFile("project.xml", serializeProject(nextProject), state.projectSha, "Aktualizacja listy paczek zadań");
+          state.project = nextProject;
+          state.projectSha = newProjectSha;
+          state.batches = updatedBatches;
+          state.batchRecords.set(target.file, { sha: newSha, tasks: nextTasks });
+          state.loadedBatchNames.add(target.file);
+          state.tasks.unshift({ ...task, _batch: target.file });
+          if (isNewBatch) state.loadIndex++;
+        } catch (error) {
+          showGlobalNotice(`Zadanie zapisano w ${target.file}, ale nie udało się zaktualizować project.xml: ${error.message}. Odśwież dane, aby zsynchronizować listę paczek.`, true);
+          throw new Error("zapis pliku zadania się powiódł, ale aktualizacja indeksu paczek nie powiodła się");
+        }
+      }
+
+      function openPreview(id) {
+        const task = state.tasks.find(item => item.id === id);
+        $("#modalRoot").innerHTML = `<div class="modal-backdrop" id="previewBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="previewTitle"><div class="modal-head"><h2 id="previewTitle">Podgląd powiązania</h2><button class="icon-button" id="closePreview" type="button" aria-label="Zamknij">×</button></div>${task ? `<div class="preview"><h3>${escapeHtml(task.title)}</h3><p><strong>${escapeHtml(task.id)}</strong> · ${statusLabel(task.status)}</p><p>${escapeHtml(task.description || "Brak opisu.")}</p>${task.tags.length ? `<p>Tagi: ${escapeHtml(task.tags.join(", "))}</p>` : ""}</div>` : `<div class="preview"><h3>${escapeHtml(id)}</h3><p>To zadanie nie zostało jeszcze załadowane. Użyj „Załaduj starsze zadania”, aby sprawdzić, czy znajduje się w starszej paczce.</p></div>`}</section></div>`;
+        $("#closePreview").addEventListener("click", () => $("#modalRoot").innerHTML = "");
+        $("#previewBackdrop").addEventListener("click", event => { if (event.target.id === "previewBackdrop") $("#modalRoot").innerHTML = ""; });
+      }
+
+      function showApp() {
+        $("#authView").classList.toggle("hidden", isAuth());
+        $("#appView").classList.toggle("hidden", !isAuth());
+      }
+
+      $("#authForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const config = {
+          owner: String(form.get("owner") || "").trim(),
+          repo: String(form.get("repo") || "").trim(),
+          token: String(form.get("token") || "").trim()
+        };
+        state.config = config;
+        $("#authError").classList.add("hidden");
+        const submit = event.currentTarget.querySelector("button[type=submit]");
+        submit.disabled = true;
+        submit.textContent = "Sprawdzanie dostępu…";
+        try {
+          await getFile("project.xml");
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+          showApp();
+          await refreshData();
+        } catch (error) {
+          state.config = null;
+          $("#authError").textContent = `Nie udało się połączyć: ${error.message}. Sprawdź właściciela, nazwę repozytorium i token.`;
+          $("#authError").classList.remove("hidden");
+        } finally {
+          submit.disabled = false;
+          submit.textContent = "Połącz repozytorium";
+        }
+      });
+
+      document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => {
+        state.view = tab.dataset.view;
+        render();
+      }));
+      $("#searchInput").addEventListener("input", render);
+      $("#taskList").addEventListener("click", event => {
+        const tag = event.target.closest("[data-tag]");
+        const edit = event.target.closest("[data-edit-id]");
+        const relation = event.target.closest("[data-relation-id]");
+        if (tag) { state.tagFilter = tag.dataset.tag; render(); }
+        else if (edit) openTaskForm(state.tasks.find(task => task.id === edit.dataset.editId));
+        else if (relation) openPreview(relation.dataset.relationId);
+      });
+      $("#filterStrip").addEventListener("click", event => {
+        if (event.target.closest("#clearTagFilter")) { state.tagFilter = ""; render(); }
+      });
+      $("#addTaskButton").addEventListener("click", () => openTaskForm());
+      $("#refreshButton").addEventListener("click", refreshData);
+      $("#loadMoreButton").addEventListener("click", loadOlder);
+      $("#logoutButton").addEventListener("click", () => {
+        if (!confirm("Wylogować i usunąć token oraz konfigurację z tej przeglądarki?")) return;
+        localStorage.removeItem(STORAGE_KEY);
+        state.config = null;
+        state.project = null;
+        state.tasks = [];
+        $("#authForm").reset();
+        showApp();
+      });
+      $("#modalRoot").addEventListener("keydown", event => {
+        if (event.key === "Escape" && !state.saving) $("#modalRoot").innerHTML = "";
+      });
+
+      try {
+        state.config = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      } catch {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+      showApp();
+      if (isAuth()) refreshData();
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+        navigator.serviceWorker.register("./sw.js").catch(error => console.error("Nie udało się zarejestrować service workera:", error));
+      }
+    })();
+  </script>
+</body>
+</html>
