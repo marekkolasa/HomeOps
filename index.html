@@ -49,13 +49,17 @@
     .primary-button:hover { background: var(--green-dark); }
     .primary-button svg { width: 17px; height: 17px; }
     .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 28px; }
-    .summary-card { display: flex; align-items: center; gap: 13px; padding: 17px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); }
+    .summary-card { display: flex; width: 100%; align-items: center; gap: 13px; padding: 17px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); color: var(--ink); text-align: left; }
+    button.summary-card { cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+    button.summary-card:hover { transform: translateY(-1px); border-color: #c9d6cb; }
+    button.summary-card:focus-visible { outline: 3px solid rgb(128 165 143 / 35%); outline-offset: 2px; }
+    button.summary-card[aria-pressed="true"] { border-color: #9ab6a2; box-shadow: inset 0 0 0 1px #9ab6a2; }
     .summary-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; border-radius: 13px; background: #edf4e9; color: var(--green); }
     .summary-icon.orange { background: #fff0e8; color: #a9522a; }
     .summary-icon.purple { background: #f0edff; color: #6459a3; }
     .summary-icon svg { width: 20px; height: 20px; }
-    .summary-number { font-size: 23px; font-weight: 800; letter-spacing: -.04em; }
-    .summary-label { margin-top: 2px; color: var(--muted); font-size: 12px; }
+    .summary-number { display: block; font-size: 23px; font-weight: 800; letter-spacing: -.04em; }
+    .summary-label { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
     .workspace { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
     .workspace-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px 0; }
     .tabs { display: flex; gap: 5px; overflow-x: auto; }
@@ -71,6 +75,12 @@
     .filter-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 9px; background: #edf4e9; color: var(--green); font-weight: 700; }
     .filter-pill button { border: 0; background: transparent; color: inherit; font-size: 15px; line-height: 1; }
     .task-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+    .task-list.active-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .task-column { display: grid; min-width: 0; gap: 10px; }
+    .task-column-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 3px; }
+    .task-column-head h2 { margin: 0; font-size: 13px; font-weight: 800; }
+    .task-column-count { color: var(--muted); font-size: 11px; }
+    .task-column-empty { padding: 17px 12px; border: 1px dashed var(--line); border-radius: 13px; color: var(--muted); text-align: center; font-size: 12px; }
     .task-card { min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: #fff; transition: border-color .15s, transform .15s; }
     .task-card:hover { transform: translateY(-1px); border-color: #c9d6cb; }
     .task-topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
@@ -91,7 +101,7 @@
     .task-footer { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-top: 15px; padding-top: 12px; border-top: 1px solid #f0f2ef; color: #859087; font-size: 11px; }
     .task-actions { display: flex; gap: 6px; }
     .small-action { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: #526057; font-size: 11px; font-weight: 700; }
-    .empty-state, .loading-state { padding: 52px 20px; text-align: center; color: var(--muted); }
+    .empty-state, .loading-state { grid-column: 1 / -1; padding: 52px 20px; text-align: center; color: var(--muted); }
     .empty-state strong { display: block; margin-bottom: 7px; color: var(--ink); font-size: 16px; }
     .load-more-wrap { display: flex; justify-content: center; padding: 0 16px 18px; }
     .load-more { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; background: white; color: var(--green); font-size: 12px; font-weight: 750; }
@@ -133,6 +143,7 @@
       .search { width: 100%; }
       .workspace-tools .icon-button { flex: 0 0 42px; }
       .task-list { grid-template-columns: 1fr; padding: 12px; }
+      .task-list.active-columns { grid-template-columns: 1fr; }
       .filter-strip { padding-inline: 13px; }
     }
     @media (max-width: 420px) {
@@ -179,6 +190,7 @@
       </a>
       <div class="top-actions">
         <button id="refreshButton" class="icon-button" type="button" aria-label="Odśwież dane" title="Odśwież dane"><svg viewBox="0 0 24 24" fill="none"><path d="M20 7v5h-5M4 17v-5h5m10.2-2A7.5 7.5 0 0 0 6.1 6.4L4 8m16 8-2.1 1.6A7.5 7.5 0 0 1 4.8 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="settingsButton" class="quiet-button" type="button" aria-label="Ustawienia repozytorium"><svg viewBox="0 0 24 24" fill="none"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m19.4 15 .1.1 1.1.9-1 1.8-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.1l-.3-1.5a7.8 7.8 0 0 1-1.6-.6l-1.3.8-1.5-1.5.8-1.3a7.8 7.8 0 0 1-.6-1.6l-1.5-.3v-2.1l1.5-.3a7.8 7.8 0 0 1 .6-1.6l-.8-1.3 1.5-1.5 1.3.8a7.8 7.8 0 0 1 1.6-.6l.3-1.5h2.1l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1 1.8-1.1.9a7.8 7.8 0 0 1 0 1.8Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Ustawienia</button>
         <button id="logoutButton" class="quiet-button" type="button" aria-label="Wyloguj i usuń zapisane dane"><svg viewBox="0 0 24 24" fill="none"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Wyloguj</button>
       </div>
     </header>
@@ -189,15 +201,15 @@
       </section>
       <div id="globalNotice" class="notice hidden" role="status"></div>
       <section class="summary" aria-label="Podsumowanie zadań">
-        <article class="summary-card"><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div id="activeCount" class="summary-number">0</div><div class="summary-label">aktywne zadania</div></div></article>
-        <article class="summary-card"><span class="summary-icon orange"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v9l6 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><div id="progressCount" class="summary-number">0</div><div class="summary-label">w trakcie</div></div></article>
-        <article class="summary-card"><span class="summary-icon purple"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 14.8 8.7 21 9.6l-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><div><div id="ideaCount" class="summary-number">0</div><div class="summary-label">pomysły w backlogu</div></div></article>
+        <button id="activeSummary" class="summary-card" type="button" aria-pressed="false" aria-label="Pokaż wszystkie aktywne zadania"><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><span id="activeCount" class="summary-number">0</span><span class="summary-label">aktywne zadania</span></span></button>
+        <button id="progressSummary" class="summary-card" type="button" aria-pressed="false" aria-label="Pokaż zadania w trakcie"><span class="summary-icon orange"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v9l6 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><span id="progressCount" class="summary-number">0</span><span class="summary-label">w trakcie</span></span></button>
+        <button id="ideaSummary" class="summary-card" type="button" aria-pressed="false" aria-label="Pokaż pomysły"><span class="summary-icon purple"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 14.8 8.7 21 9.6l-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><span><span id="ideaCount" class="summary-number">0</span><span class="summary-label">pomysły</span></span></button>
       </section>
-      <section class="workspace" aria-label="Lista zadań">
+      <section id="workspace" class="workspace" aria-label="Lista zadań">
         <div class="workspace-head">
           <div class="tabs" role="tablist" aria-label="Widoki zadań">
             <button class="tab" id="tab-active" type="button" role="tab" aria-selected="true" data-view="active">Aktywne <span class="tab-count" id="activeTabCount"></span></button>
-            <button class="tab" id="tab-backlog" type="button" role="tab" aria-selected="false" data-view="backlog">Backlog <span class="tab-count" id="backlogTabCount"></span></button>
+            <button class="tab" id="tab-backlog" type="button" role="tab" aria-selected="false" data-view="backlog">Pomysły <span class="tab-count" id="backlogTabCount"></span></button>
             <button class="tab" id="tab-archive" type="button" role="tab" aria-selected="false" data-view="archive">Archiwum <span class="tab-count" id="archiveTabCount"></span></button>
           </div>
           <div class="workspace-tools"><input id="searchInput" class="search" type="search" placeholder="Szukaj zadań…" aria-label="Szukaj zadań"><button id="refreshMobileButton" class="icon-button hidden" type="button" aria-label="Odśwież dane">↻</button></div>
@@ -206,7 +218,7 @@
         <div id="taskList" class="task-list" aria-live="polite"></div>
         <div class="load-more-wrap"><button id="loadMoreButton" class="load-more hidden" type="button">Załaduj starsze zadania</button></div>
       </section>
-      <footer class="footer-note">Dane zapisane w prywatnym repozytorium GitHub rodziny.</footer>
+      <footer id="footerNote" class="footer-note">Dane zapisane w prywatnym repozytorium GitHub rodziny.</footer>
     </main>
   </div>
   <div id="modalRoot"></div>
@@ -217,10 +229,11 @@
       "use strict";
       const STORAGE_KEY = "family-ops-config";
       const BATCH_LIMIT = 20;
+      const DEMO_MODE = new URLSearchParams(location.search).get("demo") === "1";
       const state = {
         config: null, project: null, projectSha: null, batches: [], tasks: [],
         loadedBatchNames: new Set(), batchRecords: new Map(), view: "active",
-        tagFilter: "", loading: false, saving: false, loadIndex: 0, toastTimer: null
+        tagFilter: "", focusStatus: null, loading: false, saving: false, loadIndex: 0, toastTimer: null
       };
       const $ = (selector, root = document) => root.querySelector(selector);
       const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -232,7 +245,7 @@
       };
       const splitList = value => String(value || "").split(/[,;\n]/).map(item => item.trim()).filter(Boolean);
       const normalizeStatus = value => ["IDEA", "TODO", "IN_PROGRESS", "DONE", "REMOVED"].includes(value) ? value : "IDEA";
-      const statusLabel = status => ({ IDEA: "POMYSŁ", TODO: "DO ZROBIENIA", IN_PROGRESS: "W TRAKCIE", DONE: "GOTOWE", REMOVED: "USUNIĘTE" })[status] || status;
+      const statusLabel = status => ({ IDEA: "Pomysł", TODO: "Do zrobienia", IN_PROGRESS: "W trakcie", DONE: "Zrobione", REMOVED: "Usunięte" })[status] || status;
       const dateLabel = value => value ? new Date(`${value}T00:00:00`).toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: "numeric" }) : "";
       const isAuth = () => Boolean(state.config?.owner && state.config?.repo && state.config?.token);
 
@@ -254,6 +267,16 @@
       function apiUrl(path) {
         const safePath = path.split("/").map(segment => encodeURIComponent(segment)).join("/");
         return `https://api.github.com/repos/${encodeURIComponent(state.config.owner)}/${encodeURIComponent(state.config.repo)}/contents/${safePath}`;
+      }
+
+      function projectFilePath() {
+        return state.config.projectPath || "project.xml";
+      }
+
+      function dataFilePath(path) {
+        if (DEMO_MODE) return `data-seed/${path}`;
+        const directory = projectFilePath().split("/").slice(0, -1).filter(Boolean);
+        return [...directory, ...path.split("/").filter(Boolean)].join("/");
       }
 
       async function githubRequest(path, options = {}) {
@@ -306,7 +329,7 @@
         const batches = [...xml.querySelectorAll("batches > batch")].map(node => ({
           file: node.getAttribute("file") || node.querySelector("file")?.textContent?.trim() || "",
           count: Number(node.getAttribute("count") || node.querySelector("count")?.textContent || 0)
-        })).filter(batch => /^[\w.-]+\.xml$/.test(batch.file));
+        })).filter(batch => /^(?:[\w.-]+\/)*[\w.-]+\.xml$/.test(batch.file) && !batch.file.split("/").includes(".."));
         return {
           name: xmlText(xml, "project > name") || "Rodzinny plan",
           description: xmlText(xml, "project > description"),
@@ -355,11 +378,17 @@
       }
 
       async function getFile(path) {
+        if (DEMO_MODE) {
+          const response = await fetch(path.startsWith("data-seed/") ? path : dataFilePath(path));
+          if (!response.ok) throw new Error(`Nie udało się odczytać przykładowego pliku ${path} (${response.status})`);
+          return { text: await response.text(), sha: null };
+        }
         const data = await githubRequest(path);
         return { text: decodeBase64(data.content), sha: data.sha };
       }
 
       async function putFile(path, text, sha, message) {
+        if (DEMO_MODE) throw new Error("Podgląd przykładowych danych jest tylko do odczytu.");
         const payload = { message, content: encodeBase64(text), branch: "main" };
         if (sha) payload.sha = sha;
         const result = await githubRequest(path, {
@@ -379,12 +408,12 @@
       }
 
       async function refreshData() {
-        if (!isAuth() || state.loading || state.saving) return;
+        if (!isAuth() || state.loading || state.saving) return false;
         setBusy(true);
         $("#taskList").innerHTML = '<div class="loading-state">Pobieranie rodzinnego planu…</div>';
         $("#globalNotice").classList.add("hidden");
         try {
-          const projectFile = await getFile("project.xml");
+          const projectFile = await getFile(projectFilePath());
           state.project = parseProject(projectFile.text);
           state.projectSha = projectFile.sha;
           state.batches = state.project.batches;
@@ -393,20 +422,22 @@
           state.loadedBatchNames.clear();
           state.loadIndex = 0;
           $("#projectTitle").textContent = state.project.name;
-          $("#repoCaption").textContent = `${state.config.owner}/${state.config.repo}`;
+          $("#repoCaption").textContent = DEMO_MODE ? "Podgląd przykładowych danych" : `${state.config.owner}/${state.config.repo} · ${projectFilePath()}`;
           if (!state.batches.length) {
-            showGlobalNotice("project.xml nie zawiera żadnych paczek. Dodaj listę <batch file=\"tasks_001.xml\" count=\"0\"/> do sekcji <batches>.", true);
+            showGlobalNotice(`${projectFilePath()} nie zawiera żadnych paczek. Dodaj listę <batch file="tasks_001.xml" count="0"/> do sekcji <batches>.`, true);
             render();
-            return;
+            return true;
           }
           await loadNextBatches(2);
           render();
+          return true;
         } catch (error) {
           $("#taskList").innerHTML = "";
-          showGlobalNotice(`Nie udało się pobrać danych: ${error.message}. Sprawdź token, uprawnienie Contents i plik project.xml.`, true);
+          showGlobalNotice(`Nie udało się pobrać danych: ${error.message}. Sprawdź token, uprawnienie Contents i plik ${projectFilePath()}.`, true);
           if (error.status === 401 || error.status === 403) {
             $("#globalNotice").textContent += " Token może być nieprawidłowy albo nie mieć dostępu do prywatnego repozytorium.";
           }
+          return false;
         } finally {
           setBusy(false);
           updateLoadMore();
@@ -417,7 +448,7 @@
         const pending = state.batches.slice(state.loadIndex, state.loadIndex + amount);
         if (!pending.length) return;
         const results = await Promise.all(pending.map(async batch => {
-          const file = await getFile(batch.file);
+          const file = await getFile(dataFilePath(batch.file));
           return { batch, file, tasks: parseTasks(file.text) };
         }));
         for (const result of results) {
@@ -457,6 +488,7 @@
           if (state.view === "backlog") return task.status === "IDEA";
           return task.status === "DONE" || task.status === "REMOVED";
         });
+        if (state.focusStatus) tasks = tasks.filter(task => task.status === state.focusStatus);
         if (state.tagFilter) tasks = tasks.filter(task => task.tags.some(tag => tag.toLowerCase() === state.tagFilter.toLowerCase()));
         const query = $("#searchInput").value.trim().toLowerCase();
         if (query) tasks = tasks.filter(task => [task.title, task.description, task.id, task.tags.join(" "), task.notes].join(" ").toLowerCase().includes(query));
@@ -502,10 +534,30 @@
         $("#backlogTabCount").textContent = counts.backlog;
         $("#archiveTabCount").textContent = counts.archive;
         document.querySelectorAll(".tab").forEach(tab => tab.setAttribute("aria-selected", String(tab.dataset.view === state.view)));
+        $("#activeSummary").setAttribute("aria-pressed", String(state.view === "active" && !state.focusStatus));
+        $("#progressSummary").setAttribute("aria-pressed", String(state.view === "active" && state.focusStatus === "IN_PROGRESS"));
+        $("#ideaSummary").setAttribute("aria-pressed", String(state.view === "backlog"));
         const cards = viewTasks();
         const list = $("#taskList");
-        if (cards.length) list.innerHTML = cards.map(renderCard).join("");
+        if (state.view === "active") {
+          list.classList.add("active-columns");
+          const columns = [
+            { status: "IN_PROGRESS", title: "W trakcie" },
+            { status: "TODO", title: "Do zrobienia" }
+          ].filter(column => !state.focusStatus || column.status === state.focusStatus);
+          list.innerHTML = columns.map(column => {
+            const tasks = cards.filter(task => task.status === column.status);
+            return `<section class="task-column" aria-label="${column.title}">
+              <header class="task-column-head"><h2>${column.title}</h2><span class="task-column-count">${tasks.length}</span></header>
+              ${tasks.length ? tasks.map(renderCard).join("") : `<div class="task-column-empty">${state.tagFilter ? "Brak zadań z tym tagiem" : "Brak zadań"}</div>`}
+            </section>`;
+          }).join("");
+        } else if (cards.length) {
+          list.classList.remove("active-columns");
+          list.innerHTML = cards.map(renderCard).join("");
+        }
         else {
+          list.classList.remove("active-columns");
           const title = state.tagFilter ? "Brak zadań z tym tagiem" : state.view === "active" ? "Tu na razie spokojnie" : state.view === "backlog" ? "Brak pomysłów w backlogu" : "Archiwum jest puste";
           list.innerHTML = `<div class="empty-state"><strong>${title}</strong>${state.tagFilter ? "Zmień tag lub wyczyść filtr." : "Dodaj zadanie albo wybierz inny widok."}</div>`;
         }
@@ -520,6 +572,8 @@
           successor: [], related: [], create_date: today(), end_date: "", notes: ""
         };
         const listValue = field => value[field].join(", ");
+        const statusOptions = [["IDEA", "Pomysł"], ["TODO", "Do zrobienia"], ["IN_PROGRESS", "W trakcie"]];
+        if (!isNew) statusOptions.push(["DONE", "Zrobione"], ["REMOVED", "Usunięte"]);
         $("#modalRoot").innerHTML = `<div class="modal-backdrop" id="modalBackdrop">
           <section class="modal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
             <div class="modal-head"><h2 id="taskModalTitle">${isNew ? "Nowe zadanie" : "Edytuj zadanie"}</h2><button class="icon-button" id="closeTaskModal" type="button" aria-label="Zamknij">×</button></div>
@@ -527,7 +581,7 @@
               <div class="form-grid">
                 <div class="form-field full"><label for="taskTitle">Nazwa zadania *</label><input id="taskTitle" name="title" maxlength="160" required value="${escapeHtml(value.title)}"></div>
                 <div class="form-field full"><label for="taskDescription">Opis szczegółowy</label><textarea id="taskDescription" name="description">${escapeHtml(value.description)}</textarea></div>
-                <div class="form-field"><label for="taskStatus">Status</label><select id="taskStatus" name="status">${[["IDEA", "Pomysł (IDEA)"], ["TODO", "Do zrobienia (TODO)"], ["IN_PROGRESS", "W trakcie (IN_PROGRESS)"], ["DONE", "Zrobione (DONE)"], ["REMOVED", "Usunięte (REMOVED)"]].map(([key, label]) => `<option value="${key}"${value.status === key ? " selected" : ""}>${label}</option>`).join("")}</select></div>
+                <div class="form-field"><label for="taskStatus">Status</label><select id="taskStatus" name="status">${statusOptions.map(([key, label]) => `<option value="${key}"${value.status === key ? " selected" : ""}>${label}</option>`).join("")}</select></div>
                 <div class="form-field"><label for="taskTags">Tagi</label><input id="taskTags" name="tags" value="${escapeHtml(listValue("tags"))}" placeholder="dom, zakupy"></div>
                 <div class="form-field"><label for="taskPredecessor">Poprzednik ID</label><input id="taskPredecessor" name="predecessor" value="${escapeHtml(listValue("predecessor"))}" placeholder="T-001, T-002"></div>
                 <div class="form-field"><label for="taskSuccessor">Następnik ID</label><input id="taskSuccessor" name="successor" value="${escapeHtml(listValue("successor"))}"></div>
@@ -601,7 +655,12 @@
         $("#refreshButton").disabled = true;
         $("#addTaskButton").disabled = true;
         try {
-          if (existing) {
+          if (DEMO_MODE && existing) {
+            const batchName = existing._batch;
+            const record = findBatchRecord(batchName);
+            if (record) record.tasks = record.tasks.map(item => item.id === existing.id ? task : item);
+            state.tasks = state.tasks.map(item => item.id === existing.id ? { ...task, _batch: batchName } : item);
+          } else if (existing) {
             const batchName = existing._batch;
             const record = findBatchRecord(batchName);
             if (!record) throw new Error("Nie znaleziono załadowanej paczki tego zadania. Odśwież dane i spróbuj ponownie.");
@@ -634,27 +693,39 @@
         const newest = state.project.batches[0];
         let target = newest || { file: "tasks_001.xml", count: 0 };
         let record;
+        if (DEMO_MODE) {
+          const batchName = newest?.file || "tasks_001.xml";
+          record = state.batchRecords.get(batchName) || { sha: null, tasks: [] };
+          task._batch = batchName;
+          record.tasks.push(task);
+          state.batchRecords.set(batchName, record);
+          if (!newest) state.project.batches.unshift({ file: batchName, count: 1 });
+          else newest.count += 1;
+          state.tasks.unshift(task);
+          return;
+        }
         const isNewBatch = !newest || newest.count >= BATCH_LIMIT;
         if (newest && newest.count >= BATCH_LIMIT) {
           const lastNumber = Math.max(0, ...state.project.batches.map(batch => Number((batch.file.match(/tasks_(\d+)\.xml/) || [])[1] || 0)));
-          target = { file: `tasks_${String(lastNumber + 1).padStart(3, "0")}.xml`, count: 0 };
+          const batchDirectory = newest.file.includes("/") ? newest.file.slice(0, newest.file.lastIndexOf("/") + 1) : "";
+          target = { file: `${batchDirectory}tasks_${String(lastNumber + 1).padStart(3, "0")}.xml`, count: 0 };
           record = { sha: null, tasks: [] };
         } else if (!newest) {
           record = { sha: null, tasks: [] };
         } else {
           record = state.batchRecords.get(newest.file);
           if (!record) {
-            const fetched = await getFile(newest.file);
+            const fetched = await getFile(dataFilePath(newest.file));
             record = { sha: fetched.sha, tasks: parseTasks(fetched.text) };
           }
         }
         const nextTasks = [...record.tasks, task];
-        const newSha = await putFile(target.file, serializeBatch(nextTasks), record.sha, `Dodanie ${task.id}`);
+        const newSha = await putFile(dataFilePath(target.file), serializeBatch(nextTasks), record.sha, `Dodanie ${task.id}`);
         const updatedBatches = state.project.batches.filter(batch => batch.file !== target.file);
         updatedBatches.unshift({ file: target.file, count: nextTasks.length });
         const nextProject = { ...state.project, batches: updatedBatches };
         try {
-          const newProjectSha = await putFile("project.xml", serializeProject(nextProject), state.projectSha, "Aktualizacja listy paczek zadań");
+          const newProjectSha = await putFile(projectFilePath(), serializeProject(nextProject), state.projectSha, "Aktualizacja listy paczek zadań");
           state.project = nextProject;
           state.projectSha = newProjectSha;
           state.batches = updatedBatches;
@@ -663,7 +734,7 @@
           state.tasks.unshift({ ...task, _batch: target.file });
           if (isNewBatch) state.loadIndex++;
         } catch (error) {
-          showGlobalNotice(`Zadanie zapisano w ${target.file}, ale nie udało się zaktualizować project.xml: ${error.message}. Odśwież dane, aby zsynchronizować listę paczek.`, true);
+          showGlobalNotice(`Zadanie zapisano w ${dataFilePath(target.file)}, ale nie udało się zaktualizować ${projectFilePath()}: ${error.message}. Odśwież dane, aby zsynchronizować listę paczek.`, true);
           throw new Error("zapis pliku zadania się powiódł, ale aktualizacja indeksu paczek nie powiodła się");
         }
       }
@@ -675,9 +746,85 @@
         $("#previewBackdrop").addEventListener("click", event => { if (event.target.id === "previewBackdrop") $("#modalRoot").innerHTML = ""; });
       }
 
+      function openSettings() {
+        $("#modalRoot").innerHTML = `<div class="modal-backdrop" id="settingsBackdrop">
+          <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+            <div class="modal-head"><h2 id="settingsTitle">Ustawienia połączenia</h2><button class="icon-button" id="closeSettings" type="button" aria-label="Zamknij">×</button></div>
+            <p class="form-hint">Zmień źródło danych lub token. Przy pustym polu tokena zostanie zachowany obecny. Paczki zadań są odczytywane względem folderu pliku projektu.</p>
+            <div id="settingsError" class="notice error hidden" role="alert"></div>
+            <form id="settingsForm">
+              <div class="form-grid">
+                <div class="form-field"><label for="settingsOwner">GitHub Owner</label><input id="settingsOwner" name="owner" required value="${escapeHtml(state.config.owner)}"></div>
+                <div class="form-field"><label for="settingsRepo">Repozytorium danych</label><input id="settingsRepo" name="repo" required value="${escapeHtml(state.config.repo)}"></div>
+                <div class="form-field full"><label for="settingsToken">Fine-grained Personal Access Token</label><input id="settingsToken" name="token" type="password" autocomplete="new-password" placeholder="Pozostaw puste, aby zachować obecny token"><span class="form-hint">Wymagane uprawnienie Contents: Read and write.</span></div>
+                <div class="form-field full"><label for="settingsProjectPath">Ścieżka do pliku projektu</label><input id="settingsProjectPath" name="projectPath" required value="${escapeHtml(projectFilePath())}" placeholder="project.xml"><span class="form-hint">Np. <code>projekty/dom/project.xml</code>. Paczki z sekcji batches będą szukane w tym samym folderze.</span></div>
+              </div>
+              <div class="modal-actions"><span></span><div class="modal-actions-right"><button class="quiet-button" id="cancelSettings" type="button">Anuluj</button><button class="primary-button" id="saveSettings" type="submit">Sprawdź i zapisz</button></div></div>
+            </form>
+          </section></div>`;
+        const close = () => { if (!state.loading) $("#modalRoot").innerHTML = ""; };
+        $("#closeSettings").addEventListener("click", close);
+        $("#cancelSettings").addEventListener("click", close);
+        $("#settingsBackdrop").addEventListener("click", event => { if (event.target.id === "settingsBackdrop") close(); });
+        $("#settingsForm").addEventListener("submit", saveSettings);
+      }
+
+      async function saveSettings(event) {
+        event.preventDefault();
+        if (state.loading || state.saving) return;
+        const values = new FormData(event.currentTarget);
+        const projectPath = String(values.get("projectPath") || "").trim().replace(/^\/+|\/+$/g, "");
+        const nextConfig = {
+          owner: String(values.get("owner") || "").trim(),
+          repo: String(values.get("repo") || "").trim(),
+          token: String(values.get("token") || "").trim() || state.config.token,
+          projectPath
+        };
+        const pathParts = projectPath.split("/");
+        if (!projectPath || pathParts.some(part => !/^[A-Za-z0-9._-]+$/.test(part) || part === "." || part === "..") || !projectPath.toLowerCase().endsWith(".xml")) {
+          $("#settingsError").textContent = "Podaj poprawną ścieżkę do pliku XML, np. project.xml albo projekty/dom/project.xml.";
+          $("#settingsError").classList.remove("hidden");
+          return;
+        }
+        const previousConfig = state.config;
+        const button = $("#saveSettings");
+        button.disabled = true;
+        button.textContent = "Sprawdzanie dostępu…";
+        $("#settingsError").classList.add("hidden");
+        state.config = nextConfig;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextConfig));
+        const loaded = await refreshData();
+        if (!loaded) {
+          state.config = previousConfig;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(previousConfig));
+          await refreshData();
+          $("#settingsError").textContent = "Nie udało się połączyć z wybranym źródłem. Sprawdź Owner, repozytorium, token i ścieżkę projektu.";
+          $("#settingsError").classList.remove("hidden");
+          if ($("#saveSettings")) {
+            $("#saveSettings").disabled = false;
+            $("#saveSettings").textContent = "Sprawdź i zapisz";
+          }
+          return;
+        }
+        $("#modalRoot").innerHTML = "";
+        showToast("Ustawienia połączenia zostały zapisane.");
+      }
+
       function showApp() {
         $("#authView").classList.toggle("hidden", isAuth());
         $("#appView").classList.toggle("hidden", !isAuth());
+        if (DEMO_MODE) {
+          $("#authView").classList.add("hidden");
+          $("#appView").classList.remove("hidden");
+          $("#footerNote").textContent = "Podgląd data-seed — dodane lub edytowane zadania są tymczasowe i znikną po odświeżeniu.";
+        }
+      }
+
+      function leaveDemo(openSettings = false) {
+        const url = new URL(location.href);
+        url.searchParams.delete("demo");
+        if (openSettings) url.searchParams.set("configure", "1");
+        location.href = `${url.pathname}${url.search}${url.hash}`;
       }
 
       $("#authForm").addEventListener("submit", async event => {
@@ -696,6 +843,10 @@
         try {
           await getFile("project.xml");
           localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+          const url = new URL(location.href);
+          url.searchParams.delete("configure");
+          url.searchParams.delete("demo");
+          history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
           showApp();
           await refreshData();
         } catch (error) {
@@ -708,8 +859,21 @@
         }
       });
 
+      function selectSummary(view, status = null) {
+        state.view = view;
+        state.focusStatus = status;
+        state.tagFilter = "";
+        $("#searchInput").value = "";
+        render();
+        $("#workspace").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      $("#activeSummary").addEventListener("click", () => selectSummary("active"));
+      $("#progressSummary").addEventListener("click", () => selectSummary("active", "IN_PROGRESS"));
+      $("#ideaSummary").addEventListener("click", () => selectSummary("backlog"));
       document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => {
         state.view = tab.dataset.view;
+        state.focusStatus = null;
         render();
       }));
       $("#searchInput").addEventListener("input", render);
@@ -726,8 +890,14 @@
       });
       $("#addTaskButton").addEventListener("click", () => openTaskForm());
       $("#refreshButton").addEventListener("click", refreshData);
+      $("#settingsButton").addEventListener("click", () => DEMO_MODE ? leaveDemo(true) : openSettings());
       $("#loadMoreButton").addEventListener("click", loadOlder);
       $("#logoutButton").addEventListener("click", () => {
+        if (DEMO_MODE) {
+          localStorage.removeItem(STORAGE_KEY);
+          leaveDemo();
+          return;
+        }
         if (!confirm("Wylogować i usunąć token oraz konfigurację z tej przeglądarki?")) return;
         localStorage.removeItem(STORAGE_KEY);
         state.config = null;
@@ -741,10 +911,13 @@
       });
 
       try {
-        state.config = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        state.config = new URLSearchParams(location.search).get("configure") === "1"
+          ? null
+          : JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       } catch {
         localStorage.removeItem(STORAGE_KEY);
       }
+      if (DEMO_MODE) state.config = { owner: "demo", repo: "data-seed", token: "read-only" };
       showApp();
       if (isAuth()) refreshData();
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
