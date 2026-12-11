@@ -92,7 +92,35 @@
     .status-IDEA { background: #f0edff; color: #665da1; }
     .status-DONE, .status-REMOVED { background: #eef0ed; color: #68736b; }
     .task-card h3 { margin: 10px 0 7px; font-size: 17px; line-height: 1.3; letter-spacing: -.025em; }
+    .task-title-button { padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
+    .task-title-button:hover { color: var(--green); }
     .task-description { display: -webkit-box; overflow: hidden; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+    .subtask-progress { margin-top: 13px; }
+    .subtask-progress-label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: var(--muted); font-size: 11px; }
+    .progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: #edf0ec; }
+    .progress-fill { height: 100%; border-radius: inherit; background: #5c956d; transition: width .2s ease; }
+    .detail-description { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
+    .detail-subtasks { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .detail-subtasks-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+    .detail-subtasks-head h3 { margin: 0; font-size: 16px; }
+    .detail-subtask-count { color: var(--muted); font-size: 12px; }
+    .subtask-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+    .subtask-item { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 11px; }
+    .subtask-item input { width: 17px; height: 17px; flex: 0 0 auto; accent-color: var(--green); }
+    .subtask-title { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+    .subtask-item.is-done .subtask-title { color: var(--muted); text-decoration: line-through; }
+    .subtask-remove { width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #8a6259; font-size: 18px; }
+    .subtask-remove:hover { background: #fff0ed; }
+    .subtask-empty { padding: 15px 12px; border: 1px dashed var(--line); border-radius: 11px; color: var(--muted); text-align: center; font-size: 12px; }
+    .subtask-add-form { display: flex; gap: 8px; margin-top: 10px; }
+    .subtask-add-form input { min-width: 0; min-height: 42px; flex: 1; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; }
+    .subtask-add-form button { min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #f7f9f6; color: var(--green); font-size: 12px; font-weight: 750; }
+    .task-subtasks-editor { display: grid; gap: 7px; }
+    .task-subtask-row { display: flex; align-items: center; gap: 8px; }
+    .task-subtask-row > input[type="text"] { min-width: 0; min-height: 40px; flex: 1; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; }
+    .task-subtask-done { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .task-subtask-done input { width: 16px; height: 16px; accent-color: var(--green); }
+    .task-subtask-add { min-height: 38px; margin-top: 8px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: #f7f9f6; color: var(--green); font-size: 12px; font-weight: 750; }
     .tag-row, .relations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px; }
     .tag-chip, .relation-chip { padding: 5px 8px; border: 0; border-radius: 8px; background: #f2f4f1; color: #526057; font-size: 11px; font-weight: 650; }
     .tag-chip:hover, .relation-chip:hover { background: #e5eee4; color: var(--green); }
@@ -113,7 +141,7 @@
     .auth-card h1 { margin: 22px 0 10px; font-size: 32px; }
     .auth-card > p { margin: 0 0 21px; color: var(--muted); font-size: 14px; line-height: 1.6; }
     .form-field { display: grid; gap: 7px; margin: 14px 0; }
-    .form-field label { color: #455148; font-size: 12px; font-weight: 750; }
+    .form-field label, .form-field-heading { color: #455148; font-size: 12px; font-weight: 750; }
     .form-field input, .form-field textarea, .form-field select { width: 100%; min-height: 43px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: #fbfcfa; color: var(--ink); }
     .form-field textarea { min-height: 90px; resize: vertical; }
     .form-hint { color: var(--muted); font-size: 11px; line-height: 1.5; }
@@ -348,6 +376,10 @@
           predecessor: splitList(xmlText(node, "predecessor")),
           successor: splitList(xmlText(node, "successor")),
           related: splitList(xmlText(node, "related")),
+          subtasks: [...node.querySelectorAll("subtasks > subtask")].map(subtask => ({
+            title: xmlText(subtask, "title"),
+            done: (subtask.getAttribute("done") || xmlText(subtask, "done")).toLowerCase() === "true"
+          })).filter(subtask => subtask.title),
           create_date: xmlText(node, "create_date"),
           end_date: xmlText(node, "end_date"),
           notes: xmlText(node, "notes")
@@ -360,10 +392,11 @@
 
       function serializeTask(task) {
         const field = (name, value) => `    <${name}>${xmlEscape(Array.isArray(value) ? value.join(", ") : value)}</${name}>`;
+        const subtasksXml = `    <subtasks>\n${(task.subtasks || []).map(subtask => `      <subtask done="${subtask.done ? "true" : "false"}"><title>${xmlEscape(subtask.title)}</title></subtask>`).join("\n")}\n    </subtasks>`;
         return [
           "  <task>", field("id", task.id), field("title", task.title), field("description", task.description),
           field("status", task.status), field("tags", task.tags), field("predecessor", task.predecessor),
-          field("successor", task.successor), field("related", task.related), field("create_date", task.create_date),
+          field("successor", task.successor), field("related", task.related), subtasksXml, field("create_date", task.create_date),
           field("end_date", task.end_date), field("notes", task.notes), "  </task>"
         ].join("\n");
       }
@@ -508,14 +541,21 @@
           ...task.successor.map(id => renderRelation(id, "Następnik")),
           ...task.related.map(id => renderRelation(id, "Powiązane"))
         ].join("");
+        const subtaskCount = task.subtasks?.length || 0;
+        const completedSubtasks = task.subtasks?.filter(subtask => subtask.done).length || 0;
+        const subtaskProgress = subtaskCount ? `<div class="subtask-progress">
+          <div class="subtask-progress-label"><span>Checklista</span><span>${completedSubtasks}/${subtaskCount}</span></div>
+          <div class="progress-track" role="progressbar" aria-label="Postęp podzadań" aria-valuemin="0" aria-valuemax="${subtaskCount}" aria-valuenow="${completedSubtasks}"><div class="progress-fill" style="width:${Math.round(completedSubtasks / subtaskCount * 100)}%"></div></div>
+        </div>` : "";
         const date = task.end_date ? `Koniec: ${dateLabel(task.end_date)}` : `Dodano: ${dateLabel(task.create_date)}`;
         return `<article class="task-card" data-card-id="${escapeHtml(task.id)}">
           <div class="task-topline"><span class="task-id">${escapeHtml(task.id)}</span><span class="status status-${task.status}">${statusLabel(task.status)}</span></div>
-          <h3>${escapeHtml(task.title)}</h3>
+          <h3><button class="task-title-button" type="button" data-details-id="${escapeHtml(task.id)}">${escapeHtml(task.title)}</button></h3>
           ${task.description ? `<p class="task-description">${escapeHtml(task.description)}</p>` : ""}
+          ${subtaskProgress}
           ${tags ? `<div class="tag-row" aria-label="Tagi">${tags}</div>` : ""}
           ${relations ? `<div class="relations" aria-label="Powiązane zadania">${relations}</div>` : ""}
-          <div class="task-footer"><span>${escapeHtml(date)}</span><div class="task-actions"><button class="small-action" type="button" data-edit-id="${escapeHtml(task.id)}">Edytuj</button></div></div>
+          <div class="task-footer"><span>${escapeHtml(date)}</span><div class="task-actions"><button class="small-action" type="button" data-details-id="${escapeHtml(task.id)}">Szczegóły</button><button class="small-action" type="button" data-edit-id="${escapeHtml(task.id)}">Edytuj</button></div></div>
         </article>`;
       }
 
@@ -569,7 +609,7 @@
         const isNew = !task;
         const value = task || {
           id: "", title: "", description: "", status: "TODO", tags: [], predecessor: [],
-          successor: [], related: [], create_date: today(), end_date: "", notes: ""
+          successor: [], related: [], subtasks: [], create_date: today(), end_date: "", notes: ""
         };
         const listValue = field => value[field].join(", ");
         const statusOptions = [["IDEA", "Pomysł"], ["TODO", "Do zrobienia"], ["IN_PROGRESS", "W trakcie"]];
@@ -586,6 +626,7 @@
                 <div class="form-field"><label for="taskPredecessor">Poprzednik ID</label><input id="taskPredecessor" name="predecessor" value="${escapeHtml(listValue("predecessor"))}" placeholder="T-001, T-002"></div>
                 <div class="form-field"><label for="taskSuccessor">Następnik ID</label><input id="taskSuccessor" name="successor" value="${escapeHtml(listValue("successor"))}"></div>
                 <div class="form-field full"><label for="taskRelated">Powiązane ID</label><input id="taskRelated" name="related" value="${escapeHtml(listValue("related"))}"></div>
+                <div class="form-field full"><div id="taskSubtasksLabel" class="form-field-heading">Checklista</div><div id="taskSubtasksEditor" class="task-subtasks-editor"></div><button id="addTaskSubtask" class="task-subtask-add" type="button">+ Dodaj podzadanie</button></div>
                 <div class="form-field"><label for="taskCreateDate">Data utworzenia</label><input id="taskCreateDate" name="create_date" type="date" value="${escapeHtml(value.create_date || today())}"></div>
                 <div class="form-field"><label for="taskEndDate">Data zakończenia</label><input id="taskEndDate" name="end_date" type="date" value="${escapeHtml(value.end_date)}"></div>
                 <div class="form-field full"><label for="taskNotes">Dodatkowe uwagi</label><textarea id="taskNotes" name="notes">${escapeHtml(value.notes)}</textarea></div>
@@ -596,6 +637,17 @@
               </div>
             </form>
           </section></div>`;
+        renderTaskSubtaskEditor(value.subtasks || []);
+        $("#addTaskSubtask").addEventListener("click", () => {
+          renderTaskSubtaskEditor([...readTaskSubtaskEditor(), { title: "", done: false }]);
+          $("#taskSubtasksEditor").lastElementChild?.querySelector("[data-task-subtask-title]")?.focus();
+        });
+        $("#taskSubtasksEditor").addEventListener("click", event => {
+          const remove = event.target.closest("[data-remove-task-subtask]");
+          if (!remove) return;
+          const index = Number(remove.dataset.removeTaskSubtask);
+          renderTaskSubtaskEditor(readTaskSubtaskEditor().filter((_, itemIndex) => itemIndex !== index));
+        });
         $("#taskTitle").focus();
         $("#closeTaskModal").addEventListener("click", closeTaskForm);
         $("#cancelTaskButton").addEventListener("click", closeTaskForm);
@@ -617,6 +669,23 @@
         if (!state.saving) $("#modalRoot").innerHTML = "";
       }
 
+      function readTaskSubtaskEditor() {
+        return [...$("#taskSubtasksEditor").querySelectorAll(".task-subtask-row")].map(row => ({
+          title: row.querySelector("[data-task-subtask-title]").value.trim(),
+          done: row.querySelector("[data-task-subtask-done]").checked
+        }));
+      }
+
+      function renderTaskSubtaskEditor(subtasks) {
+        const rows = subtasks.map((subtask, index) => `<div class="task-subtask-row">
+          <input type="text" data-task-subtask-title maxlength="160" placeholder="Tytuł podzadania" aria-label="${escapeHtml(`Tytuł podzadania ${index + 1}`)}" value="${escapeHtml(subtask.title)}">
+          <label class="task-subtask-done"><input type="checkbox" data-task-subtask-done${subtask.done ? " checked" : ""}>Gotowe</label>
+          <button class="subtask-remove" type="button" data-remove-task-subtask="${index}" aria-label="${escapeHtml(`Usuń podzadanie ${index + 1}`)}">×</button>
+        </div>`).join("");
+        $("#taskSubtasksEditor").innerHTML = rows;
+        $("#taskSubtasksLabel").hidden = !subtasks.length;
+      }
+
       function formTask(form, existing) {
         const values = new FormData(form);
         const status = normalizeStatus(values.get("status"));
@@ -632,6 +701,7 @@
           predecessor: splitList(values.get("predecessor")),
           successor: splitList(values.get("successor")),
           related: splitList(values.get("related")),
+          subtasks: readTaskSubtaskEditor().filter(subtask => subtask.title),
           create_date: String(values.get("create_date") || today()),
           end_date: endDate,
           notes: String(values.get("notes") || "").trim()
@@ -640,6 +710,20 @@
 
       function findBatchRecord(name) {
         return state.batchRecords.get(name);
+      }
+
+      async function saveExistingTask(existing, updatedTask) {
+        const batchName = existing._batch;
+        const record = findBatchRecord(batchName);
+        if (!record) throw new Error("Nie znaleziono załadowanej paczki tego zadania. Odśwież dane i spróbuj ponownie.");
+        const updatedTasks = record.tasks.map(item => item.id === existing.id ? updatedTask : item);
+        if (DEMO_MODE) {
+          record.tasks = updatedTasks;
+        } else {
+          record.sha = await putFile(dataFilePath(batchName), serializeBatch(updatedTasks), record.sha, `Aktualizacja ${updatedTask.id}`);
+          record.tasks = updatedTasks;
+        }
+        state.tasks = state.tasks.map(item => item.id === existing.id ? { ...updatedTask, _batch: batchName } : item);
       }
 
       async function saveTask(event, existing) {
@@ -655,20 +739,8 @@
         $("#refreshButton").disabled = true;
         $("#addTaskButton").disabled = true;
         try {
-          if (DEMO_MODE && existing) {
-            const batchName = existing._batch;
-            const record = findBatchRecord(batchName);
-            if (record) record.tasks = record.tasks.map(item => item.id === existing.id ? task : item);
-            state.tasks = state.tasks.map(item => item.id === existing.id ? { ...task, _batch: batchName } : item);
-          } else if (existing) {
-            const batchName = existing._batch;
-            const record = findBatchRecord(batchName);
-            if (!record) throw new Error("Nie znaleziono załadowanej paczki tego zadania. Odśwież dane i spróbuj ponownie.");
-            const updated = record.tasks.map(item => item.id === existing.id ? task : item);
-            const sha = await putFile(batchName, serializeBatch(updated), record.sha, `Aktualizacja ${task.id}`);
-            record.sha = sha;
-            record.tasks = updated;
-            state.tasks = state.tasks.map(item => item.id === task.id ? { ...task, _batch: batchName } : item);
+          if (existing) {
+            await saveExistingTask(existing, task);
           } else {
             await createTask(task);
           }
@@ -685,6 +757,82 @@
             $("#saveTaskButton").textContent = "Zapisz zadanie";
           }
           setBusy(false);
+          updateLoadMore();
+        }
+      }
+
+      function renderTaskDetails(taskId) {
+        const task = state.tasks.find(item => item.id === taskId);
+        if (!task) {
+          $("#modalRoot").innerHTML = "";
+          return;
+        }
+        const subtasks = task.subtasks || [];
+        const completed = subtasks.filter(subtask => subtask.done).length;
+        const orderedSubtasks = subtasks
+          .map((subtask, index) => ({ subtask, index }))
+          .sort((left, right) => Number(left.subtask.done) - Number(right.subtask.done));
+        const checklist = subtasks.length
+          ? `<div class="detail-subtasks-head"><h3 id="subtasksTitle">Checklista</h3><span class="detail-subtask-count">${completed}/${subtasks.length} wykonane</span></div>
+              <ul class="subtask-list">${orderedSubtasks.map(({ subtask, index }) => `<li class="subtask-item${subtask.done ? " is-done" : ""}">
+              <input type="checkbox" data-subtask-toggle="${index}" aria-label="${escapeHtml(`Oznacz jako ${subtask.done ? "niewykonane" : "wykonane"}: ${subtask.title}`)}"${subtask.done ? " checked" : ""}${state.saving ? " disabled" : ""}>
+              <span class="subtask-title">${escapeHtml(subtask.title)}</span>
+              <button class="subtask-remove" type="button" data-subtask-remove="${index}" aria-label="${escapeHtml(`Usuń podzadanie: ${subtask.title}`)}"${state.saving ? " disabled" : ""}>×</button>
+            </li>`).join("")}</ul>`
+          : "";
+        $("#modalRoot").innerHTML = `<div class="modal-backdrop" id="detailBackdrop">
+          <section class="modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+            <div class="modal-head"><div><span class="task-id">${escapeHtml(task.id)}</span><h2 id="detailTitle">${escapeHtml(task.title)}</h2></div>
+              <div class="task-actions"><button class="quiet-button" id="editFromDetails" type="button">Edytuj</button><button class="icon-button" id="closeDetails" type="button" aria-label="Zamknij">×</button></div>
+            </div>
+            <div class="task-topline"><span class="status status-${task.status}">${statusLabel(task.status)}</span><span class="detail-subtask-count">${escapeHtml(task.create_date ? `Dodano: ${dateLabel(task.create_date)}` : "")}</span></div>
+            ${task.description ? `<p class="detail-description">${escapeHtml(task.description)}</p>` : ""}
+            ${task.notes ? `<p class="detail-description">${escapeHtml(task.notes)}</p>` : ""}
+            <section class="detail-subtasks"${subtasks.length ? ' aria-labelledby="subtasksTitle"' : ' aria-label="Dodaj podzadanie"'}>
+              ${checklist}
+              <form id="subtaskAddForm" class="subtask-add-form"><input id="subtaskTitle" name="title" maxlength="160" placeholder="Nowe podzadanie…" aria-label="Tytuł nowego podzadania" required${state.saving ? " disabled" : ""}><button type="submit"${state.saving ? " disabled" : ""}>Dodaj</button></form>
+            </section>
+          </section></div>`;
+        $("#closeDetails").addEventListener("click", closeTaskDetails);
+        $("#detailBackdrop").addEventListener("click", event => { if (event.target.id === "detailBackdrop") closeTaskDetails(); });
+        $("#editFromDetails").addEventListener("click", () => openTaskForm(state.tasks.find(item => item.id === taskId)));
+        $("#subtaskAddForm").addEventListener("submit", event => {
+          event.preventDefault();
+          const title = $("#subtaskTitle").value.trim();
+          if (title) updateSubtasks(taskId, current => [...current, { title, done: false }]);
+        });
+        $("#modalRoot").querySelectorAll("[data-subtask-toggle]").forEach(input => input.addEventListener("change", () => {
+          const index = Number(input.dataset.subtaskToggle);
+          updateSubtasks(taskId, current => current.map((subtask, itemIndex) => itemIndex === index ? { ...subtask, done: input.checked } : subtask));
+        }));
+        $("#modalRoot").querySelectorAll("[data-subtask-remove]").forEach(button => button.addEventListener("click", () => {
+          const index = Number(button.dataset.subtaskRemove);
+          updateSubtasks(taskId, current => current.filter((_, itemIndex) => itemIndex !== index));
+        }));
+      }
+
+      function closeTaskDetails() {
+        if (!state.saving) $("#modalRoot").innerHTML = "";
+      }
+
+      async function updateSubtasks(taskId, update) {
+        if (state.saving) return;
+        const existing = state.tasks.find(item => item.id === taskId);
+        if (!existing) return;
+        const updatedTask = { ...existing, subtasks: update((existing.subtasks || []).map(subtask => ({ ...subtask }))) };
+        state.saving = true;
+        renderTaskDetails(taskId);
+        try {
+          await saveExistingTask(existing, updatedTask);
+          render();
+          renderTaskDetails(taskId);
+          showToast("Checklista została zapisana.");
+        } catch (error) {
+          showGlobalNotice(`Nie udało się zapisać checklisty: ${error.message}`, true);
+          renderTaskDetails(taskId);
+        } finally {
+          state.saving = false;
+          if ($("#detailBackdrop")) renderTaskDetails(taskId);
           updateLoadMore();
         }
       }
@@ -880,9 +1028,11 @@
       $("#taskList").addEventListener("click", event => {
         const tag = event.target.closest("[data-tag]");
         const edit = event.target.closest("[data-edit-id]");
+        const details = event.target.closest("[data-details-id]");
         const relation = event.target.closest("[data-relation-id]");
         if (tag) { state.tagFilter = tag.dataset.tag; render(); }
         else if (edit) openTaskForm(state.tasks.find(task => task.id === edit.dataset.editId));
+        else if (details) renderTaskDetails(details.dataset.detailsId);
         else if (relation) openPreview(relation.dataset.relationId);
       });
       $("#filterStrip").addEventListener("click", event => {
