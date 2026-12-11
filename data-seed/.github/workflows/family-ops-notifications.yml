@@ -1,0 +1,53 @@
+name: Family Ops notifications
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: family-ops-notifications
+  cancel-in-progress: false
+
+jobs:
+  send-notifications:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out data repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Web Push dependencies
+        run: npm install --no-save web-push@3.6.7 fast-xml-parser@5.2.5
+
+      - name: Send hourly task notifications and scheduled summaries
+        run: node scripts/family-ops-notifications.mjs
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          FAMILY_OPS_PROJECT_PATH: ${{ vars.FAMILY_OPS_PROJECT_PATH }}
+
+      - name: Save notification state
+        run: |
+          project_path="${FAMILY_OPS_PROJECT_PATH:-project.xml}"
+          data_directory="$(dirname "$project_path")"
+          subscriptions_path="${data_directory:+$data_directory/}push_subscriptions.xml"
+          state_path="${data_directory:+$data_directory/}push_state.xml"
+          git add -- "$subscriptions_path" "$state_path"
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Update Family Ops notification state"
+            git push
+          fi
+        env:
+          FAMILY_OPS_PROJECT_PATH: ${{ vars.FAMILY_OPS_PROJECT_PATH }}

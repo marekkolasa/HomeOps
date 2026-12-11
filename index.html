@@ -146,6 +146,22 @@
     .member-add-form { display: flex; gap: 8px; }
     .member-add-form input { min-width: 0; min-height: 40px; flex: 1; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: white; }
     .member-add-form button { min-height: 40px; padding: 0 13px; border: 0; border-radius: 10px; background: var(--green); color: white; font-size: 12px; font-weight: 750; }
+    .push-settings { margin: 18px 0; padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: #fbfcfa; }
+    .push-settings h3 { margin: 0 0 7px; font-size: 14px; }
+    .push-settings .form-field { margin: 12px 0; }
+    .push-settings input[type="time"], .push-settings input[type="text"], .push-settings select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+    .push-options { display: grid; gap: 9px; margin: 12px 0; }
+    .push-group { min-width: 0; margin: 14px 0; padding: 12px; border: 1px solid var(--line); border-radius: 11px; }
+    .push-group legend { padding: 0 5px; color: #455148; font-size: 12px; font-weight: 750; }
+    .push-days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 9px; }
+    .push-days label { display: flex; align-items: center; gap: 7px; color: var(--ink); font-size: 12px; }
+    .push-days input, .push-option input { accent-color: var(--green); }
+    .push-subhint { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .push-option { display: flex; align-items: flex-start; gap: 8px; color: var(--ink); font-size: 12px; line-height: 1.45; }
+    .push-option input { margin-top: 2px; accent-color: var(--green); }
+    .push-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .push-status { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .push-error { margin-top: 10px; }
     .task-footer { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-top: 15px; padding-top: 12px; border-top: 1px solid #f0f2ef; color: #859087; font-size: 11px; }
     .task-actions { display: flex; gap: 6px; }
     .small-action { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: #526057; font-size: 11px; font-weight: 700; }
@@ -280,6 +296,7 @@
       const DEMO_MODE = new URLSearchParams(location.search).get("demo") === "1";
       const state = {
         config: null, project: null, projectSha: null, members: [], membersSha: null, batches: [], tasks: [],
+        pushConfig: null, pushConfigSha: null, pushSubscriptions: [], pushSubscriptionsSha: null,
         loadedBatchNames: new Set(), batchRecords: new Map(), view: "active",
         tagFilter: "", assigneeFilter: "", focusStatus: null, loading: false, saving: false, loadIndex: 0, toastTimer: null
       };
@@ -415,6 +432,34 @@
         return [...new Map(names.map(name => [name.toLocaleLowerCase(), name])).values()];
       }
 
+      function parsePushConfig(text) {
+        const xml = parseXml(text, "push_config");
+        return { publicKey: xmlText(xml, "push_config > public_key") };
+      }
+
+      function parsePushSubscriptions(text) {
+        const xml = parseXml(text, "push_subscriptions");
+        return [...xml.querySelectorAll("push_subscriptions > subscription")].map(node => {
+          const legacyDailyReminder = xmlText(node, "daily_reminder") === "true";
+          const summaryDays = xmlText(node, "summary_days");
+          return {
+            endpoint: xmlText(node, "endpoint"),
+            p256dh: xmlText(node, "p256dh"),
+            auth: xmlText(node, "auth"),
+            member: xmlText(node, "member"),
+            newTaskNotifications: xmlText(node, "new_task_notifications") === "true",
+            completedTaskNotifications: xmlText(node, "completed_task_notifications") === "true",
+            assignmentNotifications: xmlText(node, "assignment_notifications") === "true",
+            assignmentMembers: splitList(xmlText(node, "assignment_members")),
+            summaryEnabled: xmlText(node, "summary_enabled") === "true" || (!node.querySelector("summary_enabled") && legacyDailyReminder),
+            summaryDays: summaryDays === "daily" ? "daily" : splitList(summaryDays),
+            summaryTime: xmlText(node, "summary_time") || xmlText(node, "reminder_time") || "20:00",
+            timezone: xmlText(node, "timezone") || "UTC",
+            lastSummaryDate: xmlText(node, "last_summary_date") || xmlText(node, "last_reminder_date")
+          };
+        }).filter(subscription => subscription.endpoint && subscription.p256dh && subscription.auth);
+      }
+
       function xmlEscape(value) {
         return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
       }
@@ -438,6 +483,29 @@
         const entries = members.map(name => `  <member>${xmlEscape(name)}</member>`).join("\n");
         return `<?xml version="1.0" encoding="UTF-8"?>\n<members>\n${entries}${entries ? "\n" : ""}</members>\n`;
       }
+
+      function serializePushConfig(config) {
+        return `<?xml version="1.0" encoding="UTF-8"?>\n<push_config>\n  <public_key>${xmlEscape(config.publicKey)}</public_key>\n</push_config>\n`;
+      }
+
+      function serializePushSubscriptions(subscriptions) {
+        const entries = subscriptions.map(subscription => `  <subscription>
+    <endpoint>${xmlEscape(subscription.endpoint)}</endpoint>
+    <p256dh>${xmlEscape(subscription.p256dh)}</p256dh>
+    <auth>${xmlEscape(subscription.auth)}</auth>
+    <member>${xmlEscape(subscription.member)}</member>
+        <new_task_notifications>${subscription.newTaskNotifications ? "true" : "false"}</new_task_notifications>
+        <completed_task_notifications>${subscription.completedTaskNotifications ? "true" : "false"}</completed_task_notifications>
+        <assignment_notifications>${subscription.assignmentNotifications ? "true" : "false"}</assignment_notifications>
+        <assignment_members>${xmlEscape((subscription.assignmentMembers || []).join(", "))}</assignment_members>
+        <summary_enabled>${subscription.summaryEnabled ? "true" : "false"}</summary_enabled>
+        <summary_days>${xmlEscape(Array.isArray(subscription.summaryDays) ? subscription.summaryDays.join(",") : subscription.summaryDays || "")}</summary_days>
+        <summary_time>${xmlEscape(subscription.summaryTime || "20:00")}</summary_time>
+        <timezone>${xmlEscape(subscription.timezone)}</timezone>
+        <last_summary_date>${xmlEscape(subscription.lastSummaryDate || "")}</last_summary_date>
+      </subscription>`).join("\n");
+            return `<?xml version="1.0" encoding="UTF-8"?>\n<push_subscriptions>\n${entries}${entries ? "\n" : ""}</push_subscriptions>\n`;
+          }
 
       function serializeProject(project) {
         const batchesXml = project.batches.map(batch => `    <batch file="${xmlEscape(batch.file)}" count="${batch.count}"/>`).join("\n");
@@ -467,6 +535,31 @@
           if (error.status !== 404) throw error;
           state.members = [];
           state.membersSha = null;
+        }
+      }
+
+      async function loadPushData() {
+        const [configResult, subscriptionsResult] = await Promise.allSettled([
+          getFile(dataFilePath("push_config.xml")),
+          getFile(dataFilePath("push_subscriptions.xml"))
+        ]);
+        if (configResult.status === "fulfilled") {
+          state.pushConfig = parsePushConfig(configResult.value.text);
+          state.pushConfigSha = configResult.value.sha;
+        } else if (configResult.reason.status === 404) {
+          state.pushConfig = { publicKey: "" };
+          state.pushConfigSha = null;
+        } else {
+          throw configResult.reason;
+        }
+        if (subscriptionsResult.status === "fulfilled") {
+          state.pushSubscriptions = parsePushSubscriptions(subscriptionsResult.value.text);
+          state.pushSubscriptionsSha = subscriptionsResult.value.sha;
+        } else if (subscriptionsResult.reason.status === 404) {
+          state.pushSubscriptions = [];
+          state.pushSubscriptionsSha = null;
+        } else {
+          throw subscriptionsResult.reason;
         }
       }
 
@@ -503,12 +596,16 @@
           state.tasks = [];
           state.members = [];
           state.membersSha = null;
+          state.pushConfig = null;
+          state.pushConfigSha = null;
+          state.pushSubscriptions = [];
+          state.pushSubscriptionsSha = null;
           state.batchRecords.clear();
           state.loadedBatchNames.clear();
           state.loadIndex = 0;
           $("#projectTitle").textContent = state.project.name;
           $("#repoCaption").textContent = DEMO_MODE ? "Podgląd przykładowych danych" : `${state.config.owner}/${state.config.repo} · ${projectFilePath()}`;
-          await loadMembers();
+          await Promise.all([loadMembers(), loadPushData()]);
           if (!state.batches.length) {
             showGlobalNotice(`${projectFilePath()} nie zawiera żadnych paczek. Dodaj listę <batch file="tasks_001.xml" count="0"/> do sekcji <batches>.`, true);
             render();
@@ -980,6 +1077,7 @@
             <div class="modal-head"><h2 id="settingsTitle">Ustawienia połączenia</h2><button class="icon-button" id="closeSettings" type="button" aria-label="Zamknij">×</button></div>
             <p class="form-hint">Zmień źródło danych lub token. Przy pustym polu tokena zostanie zachowany obecny. Paczki zadań są odczytywane względem folderu pliku projektu.</p>
             ${membersManagerMarkup()}
+            ${pushSettingsMarkup()}
             <div id="settingsError" class="notice error hidden" role="alert"></div>
             <form id="settingsForm">
               <div class="form-grid">
@@ -993,6 +1091,7 @@
           </section></div>`;
         const close = () => { if (!state.loading && !state.saving) $("#modalRoot").innerHTML = ""; };
         bindMembersManager();
+        bindPushSettings();
         $("#closeSettings").addEventListener("click", close);
         $("#cancelSettings").addEventListener("click", close);
         $("#settingsBackdrop").addEventListener("click", event => { if (event.target.id === "settingsBackdrop") close(); });
@@ -1005,10 +1104,12 @@
             <div class="modal-head"><h2 id="demoSettingsTitle">Ustawienia podglądu</h2><button class="icon-button" id="closeDemoSettings" type="button" aria-label="Zamknij">×</button></div>
             <p class="form-hint">Zmiany listy w podglądzie są tymczasowe. W połączonym repozytorium rodzinnym lista jest wspólna dla wszystkich.</p>
             ${membersManagerMarkup()}
+            ${pushSettingsMarkup()}
             <div class="modal-actions"><button class="quiet-button" id="configureRepositoryButton" type="button">Konfiguruj własne repozytorium</button><div class="modal-actions-right"><button class="quiet-button" id="cancelDemoSettings" type="button">Zamknij</button></div></div>
           </section></div>`;
         const close = () => { $("#modalRoot").innerHTML = ""; };
         bindMembersManager();
+        bindPushSettings();
         $("#closeDemoSettings").addEventListener("click", close);
         $("#cancelDemoSettings").addEventListener("click", close);
         $("#demoSettingsBackdrop").addEventListener("click", event => { if (event.target.id === "demoSettingsBackdrop") close(); });
@@ -1025,10 +1126,283 @@
         </section>`;
       }
 
+      function pushSettingsMarkup() {
+        if (DEMO_MODE) {
+          return `<section class="push-settings"><h3>Powiadomienia Web Push</h3><p class="form-hint">Powiadomienia można skonfigurować po połączeniu z własnym prywatnym repozytorium i zainstalowaniu workflow GitHub Actions.</p></section>`;
+        }
+        return `<section class="push-settings" aria-labelledby="pushSettingsTitle">
+          <h3 id="pushSettingsTitle">Powiadomienia Web Push</h3>
+          <p class="form-hint">Każde urządzenie ma własne ustawienia. Wybierz, które powiadomienia chcesz otrzymywać; wszystkie są domyślnie wyłączone. Subskrypcja i preferencje trafiają do prywatnego repozytorium.</p>
+          <div id="pushError" class="notice error hidden push-error" role="alert"></div>
+          <form id="pushConfigForm" class="form-field">
+            <label for="pushPublicKey">Publiczny klucz VAPID</label>
+            <input id="pushPublicKey" type="text" autocomplete="off" placeholder="Wklej publiczny klucz VAPID">
+            <div class="push-actions"><button id="savePushConfig" class="quiet-button" type="submit">Zapisz klucz</button></div>
+          </form>
+          <form id="pushSubscriptionForm">
+            <fieldset class="push-group">
+              <legend>Powiadomienia o zmianach — grupowane co godzinę</legend>
+              <div class="push-options">
+                <label class="push-option"><input id="pushNewTaskNotifications" type="checkbox"><span>Nowe zadania</span></label>
+                <label class="push-option"><input id="pushCompletedTaskNotifications" type="checkbox"><span>Zakończone zadania</span></label>
+                <label class="push-option"><input id="pushAssignmentNotifications" type="checkbox"><span>Przypisanie zadania do wybranych osób</span></label>
+              </div>
+              <div id="pushAssignmentMembersSettings" class="form-field hidden">
+                <span class="form-field-heading">Powiadamiaj o przypisaniu do:</span>
+                <div id="pushAssignmentMembers" class="push-options"></div>
+              </div>
+            </fieldset>
+            <fieldset class="push-group">
+              <legend>Podsumowanie planu</legend>
+              <label class="push-option"><input id="pushSummaryEnabled" type="checkbox"><span>Otrzymuj krótkie podsumowanie i przypomnienie o zaplanowaniu kolejnych zadań.</span></label>
+              <div id="pushSummaryOptions">
+                <div class="push-subhint">Wybierz „Codziennie” albo jeden lub więcej dni:</div>
+                <label class="push-option"><input id="pushSummaryEveryDay" type="checkbox"><span>Codziennie</span></label>
+                <div id="pushSummaryWeekdays" class="push-days">
+                  <label><input type="checkbox" value="1"> Poniedziałek</label>
+                  <label><input type="checkbox" value="2"> Wtorek</label>
+                  <label><input type="checkbox" value="3"> Środa</label>
+                  <label><input type="checkbox" value="4"> Czwartek</label>
+                  <label><input type="checkbox" value="5"> Piątek</label>
+                  <label><input type="checkbox" value="6"> Sobota</label>
+                  <label><input type="checkbox" value="7"> Niedziela</label>
+                </div>
+                <div class="form-field"><label for="pushSummaryTime">Godzina podsumowania</label><input id="pushSummaryTime" type="time" value="20:00"></div>
+                <p class="push-subhint">Workflow sprawdza raz na godzinę, więc powiadomienie może przyjść do godziny po wybranej porze.</p>
+              </div>
+            </fieldset>
+            <div class="push-actions"><button id="enablePushButton" class="primary-button" type="submit">Włącz powiadomienia na tym urządzeniu</button><button id="disablePushButton" class="quiet-button hidden" type="button">Wyłącz na tym urządzeniu</button></div>
+            <p id="pushStatus" class="push-status" role="status"></p>
+          </form>
+        </section>`;
+      }
+
+      function bindPushSettings() {
+        if (DEMO_MODE) return;
+        $("#pushPublicKey").value = state.pushConfig?.publicKey || "";
+        renderPushAssignmentMembers();
+        $("#pushConfigForm").addEventListener("submit", savePushConfig);
+        $("#pushSubscriptionForm").addEventListener("submit", enablePush);
+        $("#disablePushButton").addEventListener("click", disablePush);
+        $("#pushAssignmentNotifications").addEventListener("change", updatePushPreferenceVisibility);
+        $("#pushSummaryEnabled").addEventListener("change", updatePushPreferenceVisibility);
+        $("#pushSummaryEveryDay").addEventListener("change", updatePushPreferenceVisibility);
+        $("#pushSummaryWeekdays").addEventListener("change", event => {
+          if (event.target.matches("input[type=checkbox]")) $("#pushSummaryEveryDay").checked = false;
+        });
+        updatePushPreferenceVisibility();
+        hydratePushSettings();
+      }
+
+      function renderPushAssignmentMembers(selected = [...document.querySelectorAll("#pushAssignmentMembers input:checked")].map(input => input.value)) {
+        const container = $("#pushAssignmentMembers");
+        if (!container) return;
+        container.innerHTML = state.members.length
+          ? state.members.map(member => `<label class="push-option"><input type="checkbox" value="${escapeHtml(member)}"${selected.some(name => name.toLocaleLowerCase() === member.toLocaleLowerCase()) ? " checked" : ""}><span>${escapeHtml(member)}</span></label>`).join("")
+          : '<p class="push-subhint">Najpierw dodaj członków rodziny w ustawieniach.</p>';
+        updatePushPreferenceVisibility();
+      }
+
+      function updatePushPreferenceVisibility() {
+        const assignmentEnabled = $("#pushAssignmentNotifications")?.checked;
+        const summaryEnabled = $("#pushSummaryEnabled")?.checked;
+        const everyDay = $("#pushSummaryEveryDay")?.checked;
+        $("#pushAssignmentMembersSettings")?.classList.toggle("hidden", !assignmentEnabled);
+        $("#pushAssignmentMembers")?.querySelectorAll("input").forEach(input => { input.disabled = !assignmentEnabled; });
+        $("#pushSummaryOptions")?.querySelectorAll("input").forEach(input => {
+          input.disabled = !summaryEnabled || (input.closest("#pushSummaryWeekdays") && everyDay);
+        });
+        $("#pushSummaryTime").disabled = !summaryEnabled;
+      }
+
+      async function hydratePushSettings() {
+        const status = $("#pushStatus");
+        if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+          status.textContent = "Ta przeglądarka nie obsługuje Web Push. Użyj aktualnej przeglądarki i zainstaluj aplikację na ekranie głównym, jeśli korzystasz z iPhone'a.";
+          $("#pushSubscriptionForm").querySelectorAll("input, select, button").forEach(control => { control.disabled = true; });
+          return;
+        }
+        if (!state.pushConfig?.publicKey) {
+          status.textContent = "Najpierw zapisz publiczny klucz VAPID i skonfiguruj workflow GitHub Actions w repozytorium danych.";
+        } else if (Notification.permission === "denied") {
+          status.textContent = "Powiadomienia są zablokowane w ustawieniach przeglądarki. Zmień uprawnienie witryny, aby je włączyć.";
+        }
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          const subscription = await registration.pushManager.getSubscription();
+          if (!subscription) return;
+          const saved = state.pushSubscriptions.find(item => item.endpoint === subscription.endpoint);
+          if (saved) {
+            $("#pushNewTaskNotifications").checked = saved.newTaskNotifications;
+            $("#pushCompletedTaskNotifications").checked = saved.completedTaskNotifications;
+            $("#pushAssignmentNotifications").checked = saved.assignmentNotifications;
+            renderPushAssignmentMembers(saved.assignmentMembers);
+            $("#pushSummaryEnabled").checked = saved.summaryEnabled;
+            $("#pushSummaryEveryDay").checked = saved.summaryDays === "daily";
+            $("#pushSummaryWeekdays").querySelectorAll("input").forEach(input => {
+              input.checked = Array.isArray(saved.summaryDays) && saved.summaryDays.includes(input.value);
+            });
+            $("#pushSummaryTime").value = saved.summaryTime;
+            updatePushPreferenceVisibility();
+            $("#disablePushButton").classList.remove("hidden");
+            $("#enablePushButton").textContent = "Zapisz ustawienia na tym urządzeniu";
+            if (Notification.permission === "granted") status.textContent = "Ustawienia powiadomień tego urządzenia są aktywne.";
+          }
+        } catch (error) {
+          status.textContent = `Nie udało się sprawdzić subskrypcji przeglądarki: ${error.message}`;
+        }
+      }
+
+      function vapidKeyBytes(value) {
+        const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+        const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+        return Uint8Array.from(binary, character => character.charCodeAt(0));
+      }
+
+      async function savePushConfig(event) {
+        event.preventDefault();
+        if (state.saving) return;
+        const publicKey = $("#pushPublicKey").value.trim();
+        if (!publicKey) {
+          $("#pushError").textContent = "Wklej publiczny klucz VAPID.";
+          $("#pushError").classList.remove("hidden");
+          return;
+        }
+        try {
+          vapidKeyBytes(publicKey);
+        } catch (error) {
+          $("#pushError").textContent = `Klucz VAPID nie jest poprawnym Base64URL: ${error.message}`;
+          $("#pushError").classList.remove("hidden");
+          return;
+        }
+        state.saving = true;
+        $("#savePushConfig").disabled = true;
+        $("#pushError").classList.add("hidden");
+        try {
+          const config = { publicKey };
+          state.pushConfigSha = await putFile(dataFilePath("push_config.xml"), serializePushConfig(config), state.pushConfigSha, "Konfiguracja Web Push");
+          state.pushConfig = config;
+          $("#pushStatus").textContent = "Publiczny klucz zapisany. Możesz włączyć powiadomienia na tym urządzeniu.";
+        } catch (error) {
+          $("#pushError").textContent = `Nie udało się zapisać klucza VAPID: ${error.message}. Odśwież dane i spróbuj ponownie.`;
+          $("#pushError").classList.remove("hidden");
+        } finally {
+          state.saving = false;
+          $("#savePushConfig").disabled = false;
+        }
+      }
+
+      async function enablePush(event) {
+        event.preventDefault();
+        if (state.saving) return;
+        $("#pushError").classList.add("hidden");
+        if (!state.pushConfig?.publicKey) {
+          $("#pushError").textContent = "Najpierw zapisz publiczny klucz VAPID.";
+          $("#pushError").classList.remove("hidden");
+          return;
+        }
+        const assignmentMembers = [...$("#pushAssignmentMembers").querySelectorAll("input:checked")].map(input => input.value);
+        if ($("#pushAssignmentNotifications").checked && !assignmentMembers.length) {
+          $("#pushError").textContent = "Wybierz co najmniej jednego członka rodziny dla powiadomień o przypisaniu.";
+          $("#pushError").classList.remove("hidden");
+          return;
+        }
+        const summaryDays = $("#pushSummaryEveryDay").checked
+          ? "daily"
+          : [...$("#pushSummaryWeekdays").querySelectorAll("input:checked")].map(input => input.value);
+        if ($("#pushSummaryEnabled").checked && !summaryDays.length) {
+          $("#pushError").textContent = "Wybierz dni, w których ma przychodzić podsumowanie.";
+          $("#pushError").classList.remove("hidden");
+          return;
+        }
+        const hasCategory = $("#pushNewTaskNotifications").checked
+          || $("#pushCompletedTaskNotifications").checked
+          || $("#pushAssignmentNotifications").checked
+          || $("#pushSummaryEnabled").checked;
+        state.saving = true;
+        $("#enablePushButton").disabled = true;
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          const existingBrowserSubscription = await registration.pushManager.getSubscription();
+          if (!hasCategory && !existingBrowserSubscription) {
+            throw new Error("Wybierz co najmniej jeden rodzaj powiadomień, aby włączyć je na tym urządzeniu.");
+          }
+          const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+          if (permission !== "granted") throw new Error("Nie udzielono zgody na powiadomienia w przeglądarce.");
+          const subscription = existingBrowserSubscription || await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: vapidKeyBytes(state.pushConfig.publicKey)
+          });
+          const serialized = subscription.toJSON();
+          const existing = state.pushSubscriptions.find(item => item.endpoint === serialized.endpoint);
+          const nextSubscription = {
+            endpoint: serialized.endpoint,
+            p256dh: serialized.keys?.p256dh || "",
+            auth: serialized.keys?.auth || "",
+            member: existing?.member || "",
+            newTaskNotifications: $("#pushNewTaskNotifications").checked,
+            completedTaskNotifications: $("#pushCompletedTaskNotifications").checked,
+            assignmentNotifications: $("#pushAssignmentNotifications").checked,
+            assignmentMembers,
+            summaryEnabled: $("#pushSummaryEnabled").checked,
+            summaryDays,
+            summaryTime: $("#pushSummaryTime").value || "20:00",
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+            lastSummaryDate: existing?.lastSummaryDate || ""
+          };
+          if (!nextSubscription.p256dh || !nextSubscription.auth) throw new Error("Przeglądarka nie zwróciła kluczy push wymaganych przez Web Push.");
+          const subscriptions = state.pushSubscriptions.filter(item => item.endpoint !== nextSubscription.endpoint);
+          subscriptions.push(nextSubscription);
+          await savePushSubscriptions(subscriptions);
+          $("#pushStatus").textContent = hasCategory
+            ? "Ustawienia powiadomień zapisano dla tego urządzenia."
+            : "Wszystkie rodzaje powiadomień są wyłączone na tym urządzeniu.";
+          $("#disablePushButton").classList.remove("hidden");
+          $("#enablePushButton").textContent = "Zapisz ustawienia na tym urządzeniu";
+        } catch (error) {
+          $("#pushError").textContent = `Nie udało się włączyć powiadomień: ${error.message}`;
+          $("#pushError").classList.remove("hidden");
+        } finally {
+          state.saving = false;
+          $("#enablePushButton").disabled = false;
+        }
+      }
+
+      async function disablePush() {
+        if (state.saving) return;
+        state.saving = true;
+        $("#disablePushButton").disabled = true;
+        $("#pushError").classList.add("hidden");
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          const subscription = await registration.pushManager.getSubscription();
+          if (subscription) {
+            await savePushSubscriptions(state.pushSubscriptions.filter(item => item.endpoint !== subscription.endpoint));
+            await subscription.unsubscribe();
+          }
+          $("#disablePushButton").classList.add("hidden");
+          $("#enablePushButton").textContent = "Włącz powiadomienia na tym urządzeniu";
+          $("#pushStatus").textContent = "Powiadomienia zostały wyłączone na tym urządzeniu.";
+        } catch (error) {
+          $("#pushError").textContent = `Nie udało się wyłączyć powiadomień: ${error.message}`;
+          $("#pushError").classList.remove("hidden");
+        } finally {
+          state.saving = false;
+          $("#disablePushButton").disabled = false;
+        }
+      }
+
+      async function savePushSubscriptions(subscriptions) {
+        const sha = await putFile(dataFilePath("push_subscriptions.xml"), serializePushSubscriptions(subscriptions), state.pushSubscriptionsSha, "Aktualizacja subskrypcji Web Push");
+        state.pushSubscriptions = subscriptions;
+        state.pushSubscriptionsSha = sha;
+      }
+
       function renderMembersList() {
         $("#membersList").innerHTML = state.members.length
           ? state.members.map((member, index) => `<button class="member-chip member-color-${index % 6}" type="button" data-remove-member="${index}" aria-label="${escapeHtml(`Usuń ${member} z listy członków`)}"><span>${escapeHtml(member)}</span><span aria-hidden="true">×</span></button>`).join("")
           : '<p class="members-empty">Lista jest pusta. Dodaj pierwszą osobę.</p>';
+        renderPushAssignmentMembers();
       }
 
       function bindMembersManager() {
