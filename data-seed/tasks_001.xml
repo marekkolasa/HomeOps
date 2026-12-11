@@ -9,6 +9,7 @@
     <predecessor></predecessor>
     <successor>T-002</successor>
     <related></related>
+    <assignee></assignee>
     <subtasks>
       <subtask done="true"><title>Sprawdzić prognozę pogody</title></subtask>
       <subtask done="false"><title>Wybrać aktywność z rodziną</title></subtask>
@@ -26,6 +27,7 @@
     <predecessor>T-001</predecessor>
     <successor></successor>
     <related></related>
+    <assignee></assignee>
     <subtasks>
       <subtask done="true"><title>Przygotować listę zakupów</title></subtask>
       <subtask done="false"><title>Kupić brakujące produkty</title></subtask>
@@ -43,6 +45,7 @@
     <predecessor></predecessor>
     <successor></successor>
     <related>T-001</related>
+    <assignee></assignee>
     <subtasks></subtasks>
     <create_date>2026-12-09</create_date>
     <end_date></end_date>

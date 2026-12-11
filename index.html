@@ -126,6 +126,7 @@
     .tag-chip:hover, .relation-chip:hover { background: #e5eee4; color: var(--green); }
     .relation-chip { background: #edf4e9; color: var(--green); }
     .relation-chip.unavailable { background: #f2f3f1; color: #7e8880; }
+    .assignee-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 12px; padding: 5px 8px; overflow-wrap: anywhere; border-radius: 8px; background: #f2f4f1; color: #526057; font-size: 11px; font-weight: 650; }
     .task-footer { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-top: 15px; padding-top: 12px; border-top: 1px solid #f0f2ef; color: #859087; font-size: 11px; }
     .task-actions { display: flex; gap: 6px; }
     .small-action { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: #526057; font-size: 11px; font-weight: 700; }
@@ -204,6 +205,7 @@
         <div class="form-field"><label for="ownerInput">GitHub Owner (login lub organizacja)</label><input id="ownerInput" name="owner" autocomplete="username" required></div>
         <div class="form-field"><label for="repoInput">Nazwa prywatnego repozytorium danych</label><input id="repoInput" name="repo" autocomplete="off" required></div>
         <div class="form-field"><label for="tokenInput">Fine-grained Personal Access Token</label><input id="tokenInput" name="token" type="password" autocomplete="new-password" required><span class="form-hint">Wymagane uprawnienie Contents: Read and write tylko dla repozytorium danych.</span></div>
+        <div class="form-field"><label for="familyMembersInput">Członkowie rodziny</label><input id="familyMembersInput" name="members" placeholder="np. Ania, Marek"><span class="form-hint">Opcjonalnie. Nazwy oddziel przecinkami; będą podpowiadane przy przypisywaniu zadań.</span></div>
         <div class="notice">Token będzie przechowywany lokalnie w tej przeglądarce. Nie udostępniaj go ani nie używaj tokena z szerszymi uprawnieniami.</div>
         <button class="primary-button auth-submit" type="submit">Połącz repozytorium</button>
       </form>
@@ -376,6 +378,7 @@
           predecessor: splitList(xmlText(node, "predecessor")),
           successor: splitList(xmlText(node, "successor")),
           related: splitList(xmlText(node, "related")),
+          assignee: xmlText(node, "assignee"),
           subtasks: [...node.querySelectorAll("subtasks > subtask")].map(subtask => ({
             title: xmlText(subtask, "title"),
             done: (subtask.getAttribute("done") || xmlText(subtask, "done")).toLowerCase() === "true"
@@ -396,7 +399,7 @@
         return [
           "  <task>", field("id", task.id), field("title", task.title), field("description", task.description),
           field("status", task.status), field("tags", task.tags), field("predecessor", task.predecessor),
-          field("successor", task.successor), field("related", task.related), subtasksXml, field("create_date", task.create_date),
+          field("successor", task.successor), field("related", task.related), field("assignee", task.assignee || ""), subtasksXml, field("create_date", task.create_date),
           field("end_date", task.end_date), field("notes", task.notes), "  </task>"
         ].join("\n");
       }
@@ -524,7 +527,7 @@
         if (state.focusStatus) tasks = tasks.filter(task => task.status === state.focusStatus);
         if (state.tagFilter) tasks = tasks.filter(task => task.tags.some(tag => tag.toLowerCase() === state.tagFilter.toLowerCase()));
         const query = $("#searchInput").value.trim().toLowerCase();
-        if (query) tasks = tasks.filter(task => [task.title, task.description, task.id, task.tags.join(" "), task.notes].join(" ").toLowerCase().includes(query));
+        if (query) tasks = tasks.filter(task => [task.title, task.description, task.id, task.tags.join(" "), task.assignee, task.notes].join(" ").toLowerCase().includes(query));
         return tasks;
       }
 
@@ -547,12 +550,14 @@
           <div class="subtask-progress-label"><span>Checklista</span><span>${completedSubtasks}/${subtaskCount}</span></div>
           <div class="progress-track" role="progressbar" aria-label="Postęp podzadań" aria-valuemin="0" aria-valuemax="${subtaskCount}" aria-valuenow="${completedSubtasks}"><div class="progress-fill" style="width:${Math.round(completedSubtasks / subtaskCount * 100)}%"></div></div>
         </div>` : "";
+        const assignee = task.assignee ? `<span class="assignee-chip" aria-label="Przypisana osoba">Osoba: ${escapeHtml(task.assignee)}</span>` : "";
         const date = task.end_date ? `Koniec: ${dateLabel(task.end_date)}` : `Dodano: ${dateLabel(task.create_date)}`;
         return `<article class="task-card" data-card-id="${escapeHtml(task.id)}">
           <div class="task-topline"><span class="task-id">${escapeHtml(task.id)}</span><span class="status status-${task.status}">${statusLabel(task.status)}</span></div>
           <h3><button class="task-title-button" type="button" data-details-id="${escapeHtml(task.id)}">${escapeHtml(task.title)}</button></h3>
           ${task.description ? `<p class="task-description">${escapeHtml(task.description)}</p>` : ""}
           ${subtaskProgress}
+          ${assignee}
           ${tags ? `<div class="tag-row" aria-label="Tagi">${tags}</div>` : ""}
           ${relations ? `<div class="relations" aria-label="Powiązane zadania">${relations}</div>` : ""}
           <div class="task-footer"><span>${escapeHtml(date)}</span><div class="task-actions"><button class="small-action" type="button" data-details-id="${escapeHtml(task.id)}">Szczegóły</button><button class="small-action" type="button" data-edit-id="${escapeHtml(task.id)}">Edytuj</button></div></div>
@@ -609,7 +614,7 @@
         const isNew = !task;
         const value = task || {
           id: "", title: "", description: "", status: "TODO", tags: [], predecessor: [],
-          successor: [], related: [], subtasks: [], create_date: today(), end_date: "", notes: ""
+          successor: [], related: [], assignee: "", subtasks: [], create_date: today(), end_date: "", notes: ""
         };
         const listValue = field => value[field].join(", ");
         const statusOptions = [["IDEA", "Pomysł"], ["TODO", "Do zrobienia"], ["IN_PROGRESS", "W trakcie"]];
@@ -622,6 +627,7 @@
                 <div class="form-field full"><label for="taskTitle">Nazwa zadania *</label><input id="taskTitle" name="title" maxlength="160" required value="${escapeHtml(value.title)}"></div>
                 <div class="form-field full"><label for="taskDescription">Opis szczegółowy</label><textarea id="taskDescription" name="description">${escapeHtml(value.description)}</textarea></div>
                 <div class="form-field"><label for="taskStatus">Status</label><select id="taskStatus" name="status">${statusOptions.map(([key, label]) => `<option value="${key}"${value.status === key ? " selected" : ""}>${label}</option>`).join("")}</select></div>
+                <div class="form-field"><label for="taskAssignee">Przypisany członek rodziny</label><input id="taskAssignee" name="assignee" maxlength="80" list="familyMembers" value="${escapeHtml(value.assignee || "")}" placeholder="Bez przypisania"><datalist id="familyMembers">${(state.config?.members || []).map(member => `<option value="${escapeHtml(member)}"></option>`).join("")}</datalist></div>
                 <div class="form-field"><label for="taskTags">Tagi</label><input id="taskTags" name="tags" value="${escapeHtml(listValue("tags"))}" placeholder="dom, zakupy"></div>
                 <div class="form-field"><label for="taskPredecessor">Poprzednik ID</label><input id="taskPredecessor" name="predecessor" value="${escapeHtml(listValue("predecessor"))}" placeholder="T-001, T-002"></div>
                 <div class="form-field"><label for="taskSuccessor">Następnik ID</label><input id="taskSuccessor" name="successor" value="${escapeHtml(listValue("successor"))}"></div>
@@ -697,6 +703,7 @@
           title: String(values.get("title") || "").trim(),
           description: String(values.get("description") || "").trim(),
           status,
+          assignee: String(values.get("assignee") || "").trim(),
           tags: splitList(values.get("tags")),
           predecessor: splitList(values.get("predecessor")),
           successor: splitList(values.get("successor")),
@@ -787,6 +794,7 @@
             </div>
             <div class="task-topline"><span class="status status-${task.status}">${statusLabel(task.status)}</span><span class="detail-subtask-count">${escapeHtml(task.create_date ? `Dodano: ${dateLabel(task.create_date)}` : "")}</span></div>
             ${task.description ? `<p class="detail-description">${escapeHtml(task.description)}</p>` : ""}
+            ${task.assignee ? `<p class="assignee-chip" aria-label="Przypisana osoba">Osoba: ${escapeHtml(task.assignee)}</p>` : ""}
             ${task.notes ? `<p class="detail-description">${escapeHtml(task.notes)}</p>` : ""}
             <section class="detail-subtasks"${subtasks.length ? ' aria-labelledby="subtasksTitle"' : ' aria-label="Dodaj podzadanie"'}>
               ${checklist}
@@ -904,6 +912,7 @@
               <div class="form-grid">
                 <div class="form-field"><label for="settingsOwner">GitHub Owner</label><input id="settingsOwner" name="owner" required value="${escapeHtml(state.config.owner)}"></div>
                 <div class="form-field"><label for="settingsRepo">Repozytorium danych</label><input id="settingsRepo" name="repo" required value="${escapeHtml(state.config.repo)}"></div>
+                <div class="form-field full"><label for="settingsMembers">Członkowie rodziny</label><input id="settingsMembers" name="members" value="${escapeHtml((state.config.members || []).join(", "))}" placeholder="np. Ania, Marek"><span class="form-hint">Opcjonalnie. Nazwy oddziel przecinkami; będą podpowiadane przy przypisywaniu zadań.</span></div>
                 <div class="form-field full"><label for="settingsToken">Fine-grained Personal Access Token</label><input id="settingsToken" name="token" type="password" autocomplete="new-password" placeholder="Pozostaw puste, aby zachować obecny token"><span class="form-hint">Wymagane uprawnienie Contents: Read and write.</span></div>
                 <div class="form-field full"><label for="settingsProjectPath">Ścieżka do pliku projektu</label><input id="settingsProjectPath" name="projectPath" required value="${escapeHtml(projectFilePath())}" placeholder="project.xml"><span class="form-hint">Np. <code>projekty/dom/project.xml</code>. Paczki z sekcji batches będą szukane w tym samym folderze.</span></div>
               </div>
@@ -926,7 +935,8 @@
           owner: String(values.get("owner") || "").trim(),
           repo: String(values.get("repo") || "").trim(),
           token: String(values.get("token") || "").trim() || state.config.token,
-          projectPath
+          projectPath,
+          members: [...new Set(splitList(values.get("members")))]
         };
         const pathParts = projectPath.split("/");
         if (!projectPath || pathParts.some(part => !/^[A-Za-z0-9._-]+$/.test(part) || part === "." || part === "..") || !projectPath.toLowerCase().endsWith(".xml")) {
@@ -981,7 +991,8 @@
         const config = {
           owner: String(form.get("owner") || "").trim(),
           repo: String(form.get("repo") || "").trim(),
-          token: String(form.get("token") || "").trim()
+          token: String(form.get("token") || "").trim(),
+          members: [...new Set(splitList(form.get("members")))]
         };
         state.config = config;
         $("#authError").classList.add("hidden");
