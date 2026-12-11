@@ -296,7 +296,7 @@
       const DEMO_MODE = new URLSearchParams(location.search).get("demo") === "1";
       const state = {
         config: null, project: null, projectSha: null, members: [], membersSha: null, batches: [], tasks: [],
-        pushConfig: null, pushConfigSha: null, pushSubscriptions: [], pushSubscriptionsSha: null,
+        pushConfig: null, pushSubscriptions: [], pushSubscriptionsSha: null,
         loadedBatchNames: new Set(), batchRecords: new Map(), view: "active",
         tagFilter: "", assigneeFilter: "", focusStatus: null, loading: false, saving: false, loadIndex: 0, toastTimer: null
       };
@@ -484,10 +484,6 @@
         return `<?xml version="1.0" encoding="UTF-8"?>\n<members>\n${entries}${entries ? "\n" : ""}</members>\n`;
       }
 
-      function serializePushConfig(config) {
-        return `<?xml version="1.0" encoding="UTF-8"?>\n<push_config>\n  <public_key>${xmlEscape(config.publicKey)}</public_key>\n</push_config>\n`;
-      }
-
       function serializePushSubscriptions(subscriptions) {
         const entries = subscriptions.map(subscription => `  <subscription>
     <endpoint>${xmlEscape(subscription.endpoint)}</endpoint>
@@ -545,10 +541,8 @@
         ]);
         if (configResult.status === "fulfilled") {
           state.pushConfig = parsePushConfig(configResult.value.text);
-          state.pushConfigSha = configResult.value.sha;
         } else if (configResult.reason.status === 404) {
           state.pushConfig = { publicKey: "" };
-          state.pushConfigSha = null;
         } else {
           throw configResult.reason;
         }
@@ -597,7 +591,6 @@
           state.members = [];
           state.membersSha = null;
           state.pushConfig = null;
-          state.pushConfigSha = null;
           state.pushSubscriptions = [];
           state.pushSubscriptionsSha = null;
           state.batchRecords.clear();
@@ -1134,11 +1127,7 @@
           <h3 id="pushSettingsTitle">Powiadomienia Web Push</h3>
           <p class="form-hint">Każde urządzenie ma własne ustawienia. Wybierz, które powiadomienia chcesz otrzymywać; wszystkie są domyślnie wyłączone. Subskrypcja i preferencje trafiają do prywatnego repozytorium.</p>
           <div id="pushError" class="notice error hidden push-error" role="alert"></div>
-          <form id="pushConfigForm" class="form-field">
-            <label for="pushPublicKey">Publiczny klucz VAPID</label>
-            <input id="pushPublicKey" type="text" autocomplete="off" placeholder="Wklej publiczny klucz VAPID">
-            <div class="push-actions"><button id="savePushConfig" class="quiet-button" type="submit">Zapisz klucz</button></div>
-          </form>
+          <p id="pushConfigStatus" class="push-status" role="status"></p>
           <form id="pushSubscriptionForm">
             <fieldset class="push-group">
               <legend>Powiadomienia o zmianach — grupowane co godzinę</legend>
@@ -1179,9 +1168,10 @@
 
       function bindPushSettings() {
         if (DEMO_MODE) return;
-        $("#pushPublicKey").value = state.pushConfig?.publicKey || "";
+        $("#pushConfigStatus").textContent = state.pushConfig?.publicKey
+          ? "Publiczny klucz VAPID wczytano z push_config.xml."
+          : "Brak publicznego klucza VAPID. Dodaj go w push_config.xml w prywatnym repozytorium danych.";
         renderPushAssignmentMembers();
-        $("#pushConfigForm").addEventListener("submit", savePushConfig);
         $("#pushSubscriptionForm").addEventListener("submit", enablePush);
         $("#disablePushButton").addEventListener("click", disablePush);
         $("#pushAssignmentNotifications").addEventListener("change", updatePushPreferenceVisibility);
@@ -1223,7 +1213,7 @@
           return;
         }
         if (!state.pushConfig?.publicKey) {
-          status.textContent = "Najpierw zapisz publiczny klucz VAPID i skonfiguruj workflow GitHub Actions w repozytorium danych.";
+          status.textContent = "Najpierw dodaj publiczny klucz VAPID do push_config.xml w prywatnym repozytorium danych.";
         } else if (Notification.permission === "denied") {
           status.textContent = "Powiadomienia są zablokowane w ustawieniach przeglądarki. Zmień uprawnienie witryny, aby je włączyć.";
         }
@@ -1257,39 +1247,6 @@
         const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
         const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
         return Uint8Array.from(binary, character => character.charCodeAt(0));
-      }
-
-      async function savePushConfig(event) {
-        event.preventDefault();
-        if (state.saving) return;
-        const publicKey = $("#pushPublicKey").value.trim();
-        if (!publicKey) {
-          $("#pushError").textContent = "Wklej publiczny klucz VAPID.";
-          $("#pushError").classList.remove("hidden");
-          return;
-        }
-        try {
-          vapidKeyBytes(publicKey);
-        } catch (error) {
-          $("#pushError").textContent = `Klucz VAPID nie jest poprawnym Base64URL: ${error.message}`;
-          $("#pushError").classList.remove("hidden");
-          return;
-        }
-        state.saving = true;
-        $("#savePushConfig").disabled = true;
-        $("#pushError").classList.add("hidden");
-        try {
-          const config = { publicKey };
-          state.pushConfigSha = await putFile(dataFilePath("push_config.xml"), serializePushConfig(config), state.pushConfigSha, "Konfiguracja Web Push");
-          state.pushConfig = config;
-          $("#pushStatus").textContent = "Publiczny klucz zapisany. Możesz włączyć powiadomienia na tym urządzeniu.";
-        } catch (error) {
-          $("#pushError").textContent = `Nie udało się zapisać klucza VAPID: ${error.message}. Odśwież dane i spróbuj ponownie.`;
-          $("#pushError").classList.remove("hidden");
-        } finally {
-          state.saving = false;
-          $("#savePushConfig").disabled = false;
-        }
       }
 
       async function enablePush(event) {
