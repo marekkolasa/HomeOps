@@ -911,6 +911,7 @@
           id: "", title: "", description: "", status: "TODO", tags: [], predecessor: [],
           successor: [], related: [], assignee: "", subtasks: [], create_date: today(), end_date: "", notes: ""
         };
+        const listValue = field => (value[field] || []).join(", ");
         const assignees = [...state.members];
         if (value.assignee && !assignees.some(member => member.toLocaleLowerCase() === value.assignee.toLocaleLowerCase())) {
           assignees.push(value.assignee);
