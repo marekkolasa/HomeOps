@@ -305,7 +305,7 @@
       const state = {
         config: null, project: null, projectSha: null, members: [], membersSha: null, batches: [], tasks: [],
         pushConfig: null, pushSubscriptions: [], pushSubscriptionsSha: null,
-        loadedBatchNames: new Set(), batchRecords: new Map(), idCleanupPlan: null, view: "active",
+        loadedBatchNames: new Set(), batchRecords: new Map(), view: "active",
         tagFilter: "", assigneeFilter: "", focusStatus: null, loading: false, saving: false, loadIndex: 0, toastTimer: null
       };
       const $ = (selector, root = document) => root.querySelector(selector);
@@ -1131,7 +1131,12 @@
           expectedShas.set(path, entry.record.sha || null);
         }
         let writtenShas = new Map();
-        if (!DEMO_MODE) writtenShas = await writeGitFilesAtomically(files, expectedShas, message);
+        if (!DEMO_MODE && files.size === 1 && extraFiles.size === 0) {
+          const [path, content] = files.entries().next().value;
+          writtenShas.set(path, await putFile(path, content, expectedShas.get(path), message));
+        } else if (!DEMO_MODE) {
+          writtenShas = await writeGitFilesAtomically(files, expectedShas, message);
+        }
 
         for (const [batchName, entry] of changedByBatch) {
           entry.record.tasks = entry.tasks;
@@ -1292,6 +1297,31 @@
         const nextProject = { ...state.project, lastTaskNumber: lastTaskNumber + 1, batches: updatedBatches };
         const updates = await buildReciprocalTaskUpdates(null, task);
         const projectPath = projectFilePath();
+        if (updates.length === 1) {
+          const batchPath = dataFilePath(target.file);
+          const nextTasks = [...record.tasks, task];
+          const newBatchSha = DEMO_MODE
+            ? null
+            : await putFile(batchPath, serializeBatch(nextTasks), record.sha, `Dodanie ${task.id}`);
+          record.tasks = nextTasks;
+          record.sha = newBatchSha;
+          try {
+            const nextProjectSha = DEMO_MODE
+              ? null
+              : await putFile(projectPath, serializeProject(nextProject), state.projectSha, "Aktualizacja listy paczek zadań");
+            state.project = nextProject;
+            state.projectSha = nextProjectSha;
+            state.batches = updatedBatches;
+            state.batchRecords.set(target.file, record);
+            state.loadedBatchNames.add(target.file);
+            state.tasks.unshift(task);
+            if (isNewBatch) state.loadIndex++;
+            return;
+          } catch (error) {
+            showGlobalNotice(`Zadanie zapisano w ${batchPath}, ale nie udało się zaktualizować ${projectPath}: ${error.message}. Odśwież dane, aby zsynchronizować listę paczek.`, true);
+            throw new Error("zapis pliku zadania się powiódł, ale aktualizacja indeksu paczek nie powiodła się");
+          }
+        }
         const writtenShas = await persistTaskChanges(updates, {
           newTaskIds: new Set([task.id]),
           extraFiles: new Map([[projectPath, serializeProject(nextProject)]]),
@@ -1317,7 +1347,6 @@
           <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
             <div class="modal-head"><h2 id="settingsTitle">Ustawienia połączenia</h2><button class="icon-button" id="closeSettings" type="button" aria-label="Zamknij">×</button></div>
             <p class="form-hint">Zmień źródło danych lub token. Przy pustym polu tokena zostanie zachowany obecny. Paczki zadań są odczytywane względem folderu pliku projektu.</p>
-            ${idMaintenanceMarkup()}
             ${membersManagerMarkup()}
             ${pushSettingsMarkup()}
             <div id="settingsError" class="notice error hidden" role="alert"></div>
@@ -1332,7 +1361,6 @@
             </form>
           </section></div>`;
         const close = () => { if (!state.loading && !state.saving) $("#modalRoot").innerHTML = ""; };
-        bindIdMaintenance();
         bindMembersManager();
         bindPushSettings();
         $("#closeSettings").addEventListener("click", close);
@@ -1357,197 +1385,6 @@
         $("#cancelDemoSettings").addEventListener("click", close);
         $("#demoSettingsBackdrop").addEventListener("click", event => { if (event.target.id === "demoSettingsBackdrop") close(); });
         $("#configureRepositoryButton").addEventListener("click", () => leaveDemo(true));
-      }
-
-      function idMaintenanceMarkup() {
-        return `<section class="members-manager" aria-labelledby="taskIdMaintenanceTitle">
-          <h3 id="taskIdMaintenanceTitle">Identyfikatory zadań</h3>
-          <p class="form-hint">Nowe zadania otrzymują kolejne ID w formacie T-0001. Porządkowanie zmieni ID wszystkich istniejących zadań i zaktualizuje ich relacje.</p>
-          <div id="idCleanupError" class="notice error hidden" role="alert"></div>
-          <div id="idCleanupPreview" class="form-hint" aria-live="polite"></div>
-          <div class="push-actions"><button id="prepareTaskIdCleanup" class="quiet-button" type="button">Uporządkuj ID zadań</button></div>
-        </section>`;
-      }
-
-      function bindIdMaintenance() {
-        $("#prepareTaskIdCleanup").onclick = prepareTaskIdCleanup;
-      }
-
-      function buildIdCleanupPlan(project, batches) {
-        const taskIds = new Set();
-        for (const batch of batches) {
-          for (const task of batch.tasks) {
-            if (taskIds.has(task.id)) throw new Error(`ID ${task.id} powtarza się w więcej niż jednym zadaniu. Usuń duplikat przed porządkowaniem.`);
-            taskIds.add(task.id);
-          }
-        }
-
-        const orderedTasks = [...batches].reverse().flatMap(batch => batch.tasks);
-        const idMap = new Map(orderedTasks.map((task, index) => [task.id, `T-${String(index + 1).padStart(4, "0")}`]));
-        let unresolvedRelations = 0;
-        const remappedBatches = batches.map(batch => ({
-          ...batch,
-          tasks: batch.tasks.map(task => {
-            const remap = value => value.map(id => {
-              if (!idMap.has(id)) unresolvedRelations += 1;
-              return idMap.get(id) || id;
-            });
-            return {
-              ...task,
-              id: idMap.get(task.id),
-              predecessor: remap(task.predecessor),
-              successor: remap(task.successor),
-              related: remap(task.related)
-            };
-          })
-        }));
-        const counts = new Map(remappedBatches.map(batch => [batch.file, batch.tasks.length]));
-        return {
-          batches: remappedBatches,
-          project: {
-            ...project,
-            lastTaskNumber: orderedTasks.length,
-            batches: project.batches.map(batch => ({ ...batch, count: counts.get(batch.file) }))
-          },
-          taskCount: orderedTasks.length,
-          firstId: orderedTasks.length ? idMap.get(orderedTasks[0].id) : "",
-          lastId: orderedTasks.length ? idMap.get(orderedTasks[orderedTasks.length - 1].id) : "",
-          unresolvedRelations
-        };
-      }
-
-      async function prepareTaskIdCleanup() {
-        if (state.saving || state.loading) return;
-        state.idCleanupPlan = null;
-        $("#idCleanupError").classList.add("hidden");
-        $("#idCleanupPreview").textContent = "";
-        state.saving = true;
-        const button = $("#prepareTaskIdCleanup");
-        button.disabled = true;
-        button.textContent = "Wczytywanie wszystkich paczek…";
-        try {
-          const batches = await Promise.all(state.project.batches.map(async batch => {
-            const file = await getFile(dataFilePath(batch.file));
-            const xml = parseXml(file.text, "tasks");
-            const tasks = parseTasks(file.text);
-            if (xml.querySelectorAll("tasks > task").length !== tasks.length) {
-              throw new Error(`${batch.file} zawiera zadanie bez poprawnego ID lub nazwy. Popraw plik i spróbuj ponownie.`);
-            }
-            return { file: batch.file, sha: file.sha, tasks };
-          }));
-          state.idCleanupPlan = buildIdCleanupPlan(state.project, batches);
-          $("#idCleanupPreview").textContent = state.idCleanupPlan.taskCount
-            ? `Znaleziono ${state.idCleanupPlan.taskCount} zadań w ${batches.length} paczkach. Nowe ID: ${state.idCleanupPlan.firstId}–${state.idCleanupPlan.lastId}.${state.idCleanupPlan.unresolvedRelations ? ` ${state.idCleanupPlan.unresolvedRelations} relacji do nieistniejących ID zostanie zachowanych bez zmian.` : ""} Kliknij ponownie, aby wyświetlić potwierdzenie i zapisać zmiany.`
-            : "Nie ma zadań do uporządkowania.";
-          if (state.idCleanupPlan.taskCount) {
-            button.textContent = "Potwierdź i uporządkuj ID";
-            button.disabled = false;
-            button.onclick = commitTaskIdCleanup;
-          }
-        } catch (error) {
-          $("#idCleanupError").textContent = `Nie udało się przygotować porządkowania: ${error.message}`;
-          $("#idCleanupError").classList.remove("hidden");
-        } finally {
-          state.saving = false;
-          if (!state.idCleanupPlan?.taskCount) {
-            button.disabled = false;
-            button.textContent = "Uporządkuj ID zadań";
-          }
-          setBusy(state.loading);
-        }
-      }
-
-      async function commitTaskIdCleanup() {
-        const plan = state.idCleanupPlan;
-        if (!plan || state.saving || state.loading) return;
-        const warning = `Zostanie zmienione ID wszystkich ${plan.taskCount} zadań w ${plan.batches.length} paczkach oraz ich relacje. Operacja zostanie zapisana jako jeden commit. Kontynuować?`;
-        if (!confirm(warning)) return;
-        state.saving = true;
-        const button = $("#prepareTaskIdCleanup");
-        button.disabled = true;
-        button.textContent = "Zapisywanie zmian…";
-        $("#idCleanupError").classList.add("hidden");
-        try {
-          const ref = await githubGitRequest("git/ref/heads/main");
-          const headCommit = await githubGitRequest(`git/commits/${ref.object.sha}`);
-          const currentTree = await githubGitRequest(`git/trees/${headCommit.tree.sha}?recursive=1`);
-          if (currentTree.truncated) throw new Error("Repozytorium jest zbyt duże do bezpiecznego sprawdzenia. Porządkowanie przerwano bez zmian.");
-          const blobs = new Map(currentTree.tree.filter(entry => entry.type === "blob").map(entry => [entry.path, entry.sha]));
-          const expected = [
-            { path: projectFilePath(), sha: state.projectSha },
-            ...plan.batches.map(batch => ({ path: dataFilePath(batch.file), sha: batch.sha }))
-          ];
-          const changedPath = expected.find(entry => blobs.get(entry.path) !== entry.sha);
-          if (changedPath) throw new Error(`${changedPath.path} zmienił się od czasu odczytu. Odśwież dane i rozpocznij porządkowanie ponownie.`);
-
-          const treeEntries = plan.batches.map(batch => ({
-            path: dataFilePath(batch.file),
-            mode: "100644",
-            type: "blob",
-            content: serializeBatch(batch.tasks)
-          }));
-          treeEntries.push({
-            path: projectFilePath(),
-            mode: "100644",
-            type: "blob",
-            content: serializeProject(plan.project)
-          });
-          const nextTree = await githubGitRequest("git/trees", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ base_tree: headCommit.tree.sha, tree: treeEntries })
-          });
-          const verifiedTree = await githubGitRequest(`git/trees/${nextTree.sha}?recursive=1`);
-          if (verifiedTree.truncated) throw new Error("Nie udało się zweryfikować nowego indeksu plików. Zmiany nie zostały zapisane.");
-          const committedBlobs = new Map(verifiedTree.tree.filter(entry => entry.type === "blob").map(entry => [entry.path, entry.sha]));
-          const missingPath = [...treeEntries].find(entry => !committedBlobs.has(entry.path));
-          if (missingPath) throw new Error(`Nowe drzewo GitHub nie zawiera pliku ${missingPath.path}. Zmiany nie zostały zapisane.`);
-          const commit = await githubGitRequest("git/commits", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              message: "Uporządkowanie identyfikatorów zadań",
-              tree: nextTree.sha,
-              parents: [ref.object.sha]
-            })
-          });
-          await githubGitRequest("git/refs/heads/main", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sha: commit.sha, force: false })
-          });
-
-          state.project = plan.project;
-          state.projectSha = committedBlobs.get(projectFilePath());
-          state.batches = plan.project.batches;
-          state.batchRecords.clear();
-          state.loadedBatchNames.clear();
-          state.tasks = [];
-          for (const batch of plan.batches) {
-            const sha = committedBlobs.get(dataFilePath(batch.file));
-            state.batchRecords.set(batch.file, { sha, tasks: batch.tasks });
-            state.loadedBatchNames.add(batch.file);
-            state.tasks.push(...batch.tasks.map(task => ({ ...task, _batch: batch.file })));
-          }
-          state.loadIndex = state.batches.length;
-          state.idCleanupPlan = null;
-          $("#idCleanupPreview").textContent = `Uporządkowano ${plan.taskCount} zadań. Nowe ID są zapisane w repozytorium.`;
-          button.textContent = "Uporządkuj ID ponownie";
-          button.disabled = false;
-          button.onclick = prepareTaskIdCleanup;
-          render();
-          showToast(`Uporządkowano ID ${plan.taskCount} zadań.`);
-        } catch (error) {
-          $("#idCleanupError").textContent = `Nie udało się zapisać uporządkowanych ID: ${error.message}`;
-          $("#idCleanupError").classList.remove("hidden");
-          button.textContent = "Ponów przygotowanie";
-          button.disabled = false;
-          button.onclick = prepareTaskIdCleanup;
-          state.idCleanupPlan = null;
-        } finally {
-          state.saving = false;
-          setBusy(state.loading);
-        }
       }
 
       function membersManagerMarkup() {
