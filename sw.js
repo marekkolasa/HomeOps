@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "family-ops-shell-v2";
+const CACHE_NAME = "family-ops-shell-v3";
 const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", event => {

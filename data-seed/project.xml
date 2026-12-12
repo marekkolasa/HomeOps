@@ -2,6 +2,7 @@
 <project>
   <name>Family Ops</name>
   <description>Wspólny rodzinny plan zadań i pomysłów.</description>
+  <last_task_number>3</last_task_number>
   <batches>
     <batch file="tasks_001.xml" count="3"/>
   </batches>
