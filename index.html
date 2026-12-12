@@ -181,6 +181,14 @@
     .form-field input, .form-field textarea, .form-field select { width: 100%; min-height: 43px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: #fbfcfa; color: var(--ink); }
     .form-field textarea { min-height: 90px; resize: vertical; }
     .form-hint { color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .relation-picker { display: grid; gap: 8px; }
+    .relation-picked, .relation-options { display: flex; flex-wrap: wrap; gap: 6px; }
+    .relation-option, .relation-picked-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); text-align: left; font-size: 11px; }
+    .relation-option:hover { border-color: #9ab8a5; background: #f5faf6; }
+    .relation-picked-chip { background: #f2f6f1; }
+    .relation-picked-chip button { padding: 0 2px; border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; }
+    .relation-empty { color: var(--muted); font-size: 11px; }
+    .relation-search-more { justify-self: start; padding: 4px 0; border: 0; background: transparent; color: var(--green); font-size: 11px; font-weight: 750; text-decoration: underline; }
     .auth-submit { width: 100%; margin-top: 8px; }
     .modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: rgb(16 29 22 / 48%); }
     .modal { width: min(620px, 100%); max-height: min(92vh, 920px); overflow: auto; padding: 22px; border-radius: 20px; background: white; box-shadow: 0 24px 80px rgb(0 0 0 / 22%); }
@@ -823,13 +831,86 @@
         updateLoadMore();
       }
 
+      function relationPickerMarkup(type, label, selected, excludedId, fullWidth = false) {
+        return `<div class="form-field${fullWidth ? " full" : ""}">
+          <label for="relationSearch-${type}">${label}</label>
+          <div class="relation-picker" data-relation-picker="${type}" data-excluded-id="${escapeHtml(excludedId || "")}">
+            <input type="hidden" name="${type}" value="${escapeHtml((selected || []).join(", "))}">
+            <input id="relationSearch-${type}" type="search" autocomplete="off" placeholder="Szukaj po tytule lub ID…" aria-label="Szukaj ${label.toLocaleLowerCase()} po tytule lub ID">
+            <div class="relation-picked" data-relation-picked></div>
+            <div class="relation-options" data-relation-options></div>
+          </div>
+        </div>`;
+      }
+
+      function renderRelationPicker(picker) {
+        const type = picker.dataset.relationPicker;
+        const selectedInput = picker.querySelector(`input[name="${type}"]`);
+        const selected = splitList(selectedInput.value);
+        const excludedId = picker.dataset.excludedId;
+        const query = picker.querySelector('input[type="search"]').value.trim().toLocaleLowerCase();
+        const picked = picker.querySelector("[data-relation-picked]");
+        picked.innerHTML = selected.length ? selected.map(id => {
+          const task = state.tasks.find(item => item.id === id);
+          const label = task ? `${task.title} · ${id}` : id;
+          return `<span class="relation-picked-chip">${escapeHtml(label)}<button type="button" data-relation-remove="${escapeHtml(id)}" aria-label="${escapeHtml(`Usuń relację ${id}`)}">×</button></span>`;
+        }).join("") : '<span class="relation-empty">Brak wybranych zadań</span>';
+
+        const matches = state.tasks
+          .filter(task => task.id !== excludedId && !selected.includes(task.id))
+          .filter(task => !query || `${task.id} ${task.title}`.toLocaleLowerCase().includes(query))
+          .slice(0, 8);
+        const options = picker.querySelector("[data-relation-options]");
+        const moreAvailable = state.loadIndex < state.batches.length;
+        options.innerHTML = [
+          ...matches.map(task => `<button class="relation-option" type="button" data-relation-add="${escapeHtml(task.id)}"><strong>${escapeHtml(task.title)}</strong><span>${escapeHtml(task.id)}</span></button>`),
+          !matches.length ? `<span class="relation-empty">${query ? "Brak wyników w wczytanych paczkach." : "Brak innych wczytanych zadań."}</span>` : "",
+          moreAvailable ? `<button class="relation-search-more" type="button" data-relation-load-more${state.loading || state.saving ? " disabled" : ""}>Szukaj w kolejnej paczce (${state.batches.length - state.loadIndex} pozostało)</button>` : ""
+        ].filter(Boolean).join("");
+      }
+
+      function bindRelationPickers() {
+        document.querySelectorAll("[data-relation-picker]").forEach(picker => {
+          picker.querySelector('input[type="search"]').addEventListener("input", () => renderRelationPicker(picker));
+          picker.addEventListener("click", async event => {
+            const add = event.target.closest("[data-relation-add]");
+            const remove = event.target.closest("[data-relation-remove]");
+            const loadMore = event.target.closest("[data-relation-load-more]");
+            const type = picker.dataset.relationPicker;
+            const selectedInput = picker.querySelector(`input[name="${type}"]`);
+            if (add) {
+              const selected = splitList(selectedInput.value);
+              if (!selected.includes(add.dataset.relationAdd)) selected.push(add.dataset.relationAdd);
+              selectedInput.value = selected.join(", ");
+              renderRelationPicker(picker);
+            } else if (remove) {
+              selectedInput.value = splitList(selectedInput.value).filter(id => id !== remove.dataset.relationRemove).join(", ");
+              renderRelationPicker(picker);
+            } else if (loadMore && !state.loading && !state.saving) {
+              const query = picker.querySelector('input[type="search"]').value;
+              setBusy(true);
+              try {
+                await loadNextBatches(1);
+                document.querySelectorAll("[data-relation-picker]").forEach(renderRelationPicker);
+              } catch (error) {
+                showGlobalNotice(`Nie udało się przeszukać kolejnej paczki: ${error.message}`, true);
+              } finally {
+                setBusy(false);
+                picker.querySelector('input[type="search"]').value = query;
+                document.querySelectorAll("[data-relation-picker]").forEach(renderRelationPicker);
+              }
+            }
+          });
+          renderRelationPicker(picker);
+        });
+      }
+
       function openTaskForm(task = null) {
         const isNew = !task;
         const value = task || {
           id: "", title: "", description: "", status: "TODO", tags: [], predecessor: [],
           successor: [], related: [], assignee: "", subtasks: [], create_date: today(), end_date: "", notes: ""
         };
-        const listValue = field => value[field].join(", ");
         const assignees = [...state.members];
         if (value.assignee && !assignees.some(member => member.toLocaleLowerCase() === value.assignee.toLocaleLowerCase())) {
           assignees.push(value.assignee);
@@ -846,9 +927,9 @@
                 <div class="form-field"><label for="taskStatus">Status</label><select id="taskStatus" name="status">${statusOptions.map(([key, label]) => `<option value="${key}"${value.status === key ? " selected" : ""}>${label}</option>`).join("")}</select></div>
                 <div class="form-field"><label for="taskAssignee">Przypisany członek rodziny</label><select id="taskAssignee" name="assignee"><option value="">Bez przypisania</option>${assignees.map(member => `<option value="${escapeHtml(member)}"${member.toLocaleLowerCase() === (value.assignee || "").toLocaleLowerCase() ? " selected" : ""}>${escapeHtml(member)}${!state.members.some(item => item.toLocaleLowerCase() === member.toLocaleLowerCase()) ? " (poza listą)" : ""}</option>`).join("")}</select></div>
                 <div class="form-field"><label for="taskTags">Tagi</label><input id="taskTags" name="tags" value="${escapeHtml(listValue("tags"))}" placeholder="dom, zakupy"></div>
-                <div class="form-field"><label for="taskPredecessor">Poprzednik ID</label><input id="taskPredecessor" name="predecessor" value="${escapeHtml(listValue("predecessor"))}" placeholder="T-0001, T-0002"></div>
-                <div class="form-field"><label for="taskSuccessor">Następnik ID</label><input id="taskSuccessor" name="successor" value="${escapeHtml(listValue("successor"))}"></div>
-                <div class="form-field full"><label for="taskRelated">Powiązane ID</label><input id="taskRelated" name="related" value="${escapeHtml(listValue("related"))}"></div>
+                ${relationPickerMarkup("predecessor", "Poprzedniki", value.predecessor, value.id)}
+                ${relationPickerMarkup("successor", "Następniki", value.successor, value.id)}
+                ${relationPickerMarkup("related", "Powiązane zadania", value.related, value.id, true)}
                 <div class="form-field full"><div id="taskSubtasksLabel" class="form-field-heading">Checklista</div><div id="taskSubtasksEditor" class="task-subtasks-editor"></div><button id="addTaskSubtask" class="task-subtask-add" type="button">+ Dodaj podzadanie</button></div>
                 <div class="form-field"><label for="taskCreateDate">Data utworzenia</label><input id="taskCreateDate" name="create_date" type="date" value="${escapeHtml(value.create_date || today())}"></div>
                 <div class="form-field"><label for="taskEndDate">Data zakończenia</label><input id="taskEndDate" name="end_date" type="date" value="${escapeHtml(value.end_date)}"></div>
@@ -861,6 +942,7 @@
             </form>
           </section></div>`;
         renderTaskSubtaskEditor(value.subtasks || []);
+        bindRelationPickers();
         $("#addTaskSubtask").addEventListener("click", () => {
           renderTaskSubtaskEditor([...readTaskSubtaskEditor(), { title: "", done: false }]);
           $("#taskSubtasksEditor").lastElementChild?.querySelector("[data-task-subtask-title]")?.focus();
@@ -936,18 +1018,139 @@
         return state.batchRecords.get(name);
       }
 
-      async function saveExistingTask(existing, updatedTask) {
-        const batchName = existing._batch;
-        const record = findBatchRecord(batchName);
-        if (!record) throw new Error("Nie znaleziono załadowanej paczki tego zadania. Odśwież dane i spróbuj ponownie.");
-        const updatedTasks = record.tasks.map(item => item.id === existing.id ? updatedTask : item);
-        if (DEMO_MODE) {
-          record.tasks = updatedTasks;
-        } else {
-          record.sha = await putFile(dataFilePath(batchName), serializeBatch(updatedTasks), record.sha, `Aktualizacja ${updatedTask.id}`);
-          record.tasks = updatedTasks;
+      async function findTaskForRelation(id) {
+        const loaded = state.tasks.find(task => task.id === id);
+        if (loaded) return loaded;
+        for (const batch of state.batches) {
+          let record = findBatchRecord(batch.file);
+          if (!record) {
+            const file = await getFile(dataFilePath(batch.file));
+            record = { sha: file.sha, tasks: parseTasks(file.text) };
+            state.batchRecords.set(batch.file, record);
+          }
+          const task = record.tasks.find(item => item.id === id);
+          if (task) return { ...task, _batch: batch.file };
         }
-        state.tasks = state.tasks.map(item => item.id === existing.id ? { ...updatedTask, _batch: batchName } : item);
+        return null;
+      }
+
+      async function buildReciprocalTaskUpdates(existing, updatedTask) {
+        const updates = new Map([[updatedTask.id, updatedTask]]);
+        const mappings = [
+          ["predecessor", "successor"],
+          ["successor", "predecessor"],
+          ["related", "related"]
+        ];
+        for (const [field, inverse] of mappings) {
+          const before = new Set(existing?.[field] || []);
+          const after = new Set(updatedTask[field] || []);
+          const changedIds = new Set([...before, ...after]);
+          for (const id of changedIds) {
+            if (id === updatedTask.id || before.has(id) === after.has(id)) continue;
+            const counterpart = updates.get(id) || await findTaskForRelation(id);
+            if (!counterpart) continue;
+            const counterpartUpdate = updates.get(id) || { ...counterpart, [inverse]: [...(counterpart[inverse] || [])] };
+            const inverseIds = new Set(counterpartUpdate[inverse] || []);
+            if (after.has(id)) inverseIds.add(updatedTask.id);
+            else inverseIds.delete(updatedTask.id);
+            counterpartUpdate[inverse] = [...inverseIds];
+            updates.set(id, counterpartUpdate);
+          }
+        }
+        return [...updates.values()];
+      }
+
+      async function writeGitFilesAtomically(files, expectedShas, message) {
+        const ref = await githubGitRequest("git/ref/heads/main");
+        const headCommit = await githubGitRequest(`git/commits/${ref.object.sha}`);
+        const currentTree = await githubGitRequest(`git/trees/${headCommit.tree.sha}?recursive=1`);
+        if (currentTree.truncated) throw new Error("Repozytorium jest zbyt duże do bezpiecznego sprawdzenia. Zmiany nie zostały zapisane.");
+        const currentBlobs = new Map(currentTree.tree.filter(entry => entry.type === "blob").map(entry => [entry.path, entry.sha]));
+        for (const [path, expectedSha] of expectedShas) {
+          if ((currentBlobs.get(path) || null) !== expectedSha) {
+            throw new Error(`${path} zmienił się od czasu odczytu. Odśwież dane i spróbuj ponownie.`);
+          }
+        }
+        const treeEntries = [...files].map(([path, content]) => ({
+          path,
+          mode: "100644",
+          type: "blob",
+          content
+        }));
+        const nextTree = await githubGitRequest("git/trees", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ base_tree: headCommit.tree.sha, tree: treeEntries })
+        });
+        const verifiedTree = await githubGitRequest(`git/trees/${nextTree.sha}?recursive=1`);
+        if (verifiedTree.truncated) throw new Error("Nie udało się zweryfikować nowego indeksu plików. Zmiany nie zostały zapisane.");
+        const nextBlobs = new Map(verifiedTree.tree.filter(entry => entry.type === "blob").map(entry => [entry.path, entry.sha]));
+        for (const path of files.keys()) {
+          if (!nextBlobs.has(path)) throw new Error(`Nowe drzewo GitHub nie zawiera pliku ${path}. Zmiany nie zostały zapisane.`);
+        }
+        const commit = await githubGitRequest("git/commits", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message,
+            tree: nextTree.sha,
+            parents: [ref.object.sha]
+          })
+        });
+        await githubGitRequest("git/refs/heads/main", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sha: commit.sha, force: false })
+        });
+        return new Map([...files.keys()].map(path => [path, nextBlobs.get(path)]));
+      }
+
+      async function persistTaskChanges(tasks, { newTaskIds = new Set(), extraFiles = new Map(), expectedExtraShas = new Map(), message }) {
+        const changedByBatch = new Map();
+        for (const task of tasks) {
+          const batchName = task._batch;
+          if (!batchName) throw new Error(`Nie znaleziono paczki zadania ${task.id}.`);
+          let entry = changedByBatch.get(batchName);
+          if (!entry) {
+            const record = findBatchRecord(batchName);
+            if (!record) throw new Error(`Nie znaleziono paczki ${batchName}. Odśwież dane i spróbuj ponownie.`);
+            entry = { record, tasks: [...record.tasks] };
+            changedByBatch.set(batchName, entry);
+          }
+          const index = entry.tasks.findIndex(item => item.id === task.id);
+          if (index >= 0) entry.tasks[index] = task;
+          else if (newTaskIds.has(task.id)) entry.tasks.push(task);
+          else throw new Error(`Nie znaleziono zadania ${task.id} w paczce ${batchName}. Odśwież dane i spróbuj ponownie.`);
+        }
+
+        const files = new Map(extraFiles);
+        const expectedShas = new Map(expectedExtraShas);
+        for (const [batchName, entry] of changedByBatch) {
+          const path = dataFilePath(batchName);
+          files.set(path, serializeBatch(entry.tasks));
+          expectedShas.set(path, entry.record.sha || null);
+        }
+        let writtenShas = new Map();
+        if (!DEMO_MODE) writtenShas = await writeGitFilesAtomically(files, expectedShas, message);
+
+        for (const [batchName, entry] of changedByBatch) {
+          entry.record.tasks = entry.tasks;
+          if (!DEMO_MODE) entry.record.sha = writtenShas.get(dataFilePath(batchName));
+        }
+        for (const task of tasks) {
+          const savedTask = { ...task };
+          if (state.tasks.some(item => item.id === task.id)) {
+            state.tasks = state.tasks.map(item => item.id === task.id ? savedTask : item);
+          } else if (newTaskIds.has(task.id)) {
+            state.tasks.unshift(savedTask);
+          }
+        }
+        return writtenShas;
+      }
+
+      async function saveExistingTask(existing, updatedTask) {
+        const updates = await buildReciprocalTaskUpdates(existing, { ...updatedTask, _batch: existing._batch });
+        await persistTaskChanges(updates, { message: `Aktualizacja ${updatedTask.id} i relacji` });
       }
 
       async function saveTask(event, existing) {
@@ -1067,18 +1270,6 @@
         const newest = state.project.batches[0];
         let target = newest || { file: "tasks_001.xml", count: 0 };
         let record;
-        if (DEMO_MODE) {
-          const batchName = newest?.file || "tasks_001.xml";
-          record = state.batchRecords.get(batchName) || { sha: null, tasks: [] };
-          task._batch = batchName;
-          record.tasks.push(task);
-          state.batchRecords.set(batchName, record);
-          if (!newest) state.project.batches.unshift({ file: batchName, count: 1 });
-          else newest.count += 1;
-          state.project.lastTaskNumber = lastTaskNumber + 1;
-          state.tasks.unshift(task);
-          return;
-        }
         const isNewBatch = !newest || newest.count >= BATCH_LIMIT;
         if (newest && newest.count >= BATCH_LIMIT) {
           const lastNumber = Math.max(0, ...state.project.batches.map(batch => Number((batch.file.match(/tasks_(\d+)\.xml/) || [])[1] || 0)));
@@ -1094,24 +1285,24 @@
             record = { sha: fetched.sha, tasks: parseTasks(fetched.text) };
           }
         }
-        const nextTasks = [...record.tasks, task];
-        const newSha = await putFile(dataFilePath(target.file), serializeBatch(nextTasks), record.sha, `Dodanie ${task.id}`);
+        task._batch = target.file;
+        state.batchRecords.set(target.file, record);
         const updatedBatches = state.project.batches.filter(batch => batch.file !== target.file);
-        updatedBatches.unshift({ file: target.file, count: nextTasks.length });
+        updatedBatches.unshift({ file: target.file, count: record.tasks.length + 1 });
         const nextProject = { ...state.project, lastTaskNumber: lastTaskNumber + 1, batches: updatedBatches };
-        try {
-          const newProjectSha = await putFile(projectFilePath(), serializeProject(nextProject), state.projectSha, "Aktualizacja listy paczek zadań");
-          state.project = nextProject;
-          state.projectSha = newProjectSha;
-          state.batches = updatedBatches;
-          state.batchRecords.set(target.file, { sha: newSha, tasks: nextTasks });
-          state.loadedBatchNames.add(target.file);
-          state.tasks.unshift({ ...task, _batch: target.file });
-          if (isNewBatch) state.loadIndex++;
-        } catch (error) {
-          showGlobalNotice(`Zadanie zapisano w ${dataFilePath(target.file)}, ale nie udało się zaktualizować ${projectFilePath()}: ${error.message}. Odśwież dane, aby zsynchronizować listę paczek.`, true);
-          throw new Error("zapis pliku zadania się powiódł, ale aktualizacja indeksu paczek nie powiodła się");
-        }
+        const updates = await buildReciprocalTaskUpdates(null, task);
+        const projectPath = projectFilePath();
+        const writtenShas = await persistTaskChanges(updates, {
+          newTaskIds: new Set([task.id]),
+          extraFiles: new Map([[projectPath, serializeProject(nextProject)]]),
+          expectedExtraShas: new Map([[projectPath, state.projectSha]]),
+          message: `Dodanie ${task.id} i aktualizacja relacji`
+        });
+        state.project = nextProject;
+        state.projectSha = DEMO_MODE ? null : writtenShas.get(projectPath);
+        state.batches = updatedBatches;
+        state.loadedBatchNames.add(target.file);
+        if (isNewBatch) state.loadIndex++;
       }
 
       function openPreview(id) {
