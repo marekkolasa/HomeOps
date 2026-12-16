@@ -182,9 +182,13 @@
     .form-field textarea { min-height: 90px; resize: vertical; }
     .form-hint { color: var(--muted); font-size: 11px; line-height: 1.5; }
     .relation-picker { display: grid; gap: 8px; }
-    .relation-picked, .relation-options { display: flex; flex-wrap: wrap; gap: 6px; }
-    .relation-option, .relation-picked-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); text-align: left; font-size: 11px; }
-    .relation-option:hover { border-color: #9ab8a5; background: #f5faf6; }
+    .relation-search-wrap { position: relative; }
+    .relation-picked { display: flex; flex-wrap: wrap; gap: 6px; }
+    .relation-options { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; left: 0; display: grid; max-height: 240px; overflow-y: auto; padding: 5px; border: 1px solid var(--line); border-radius: 11px; background: white; box-shadow: var(--shadow); }
+    .relation-options[hidden] { display: none; }
+    .relation-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 7px 9px; border: 0; border-radius: 7px; background: #fff; color: var(--ink); text-align: left; font-size: 12px; }
+    .relation-option:hover, .relation-option:focus-visible { outline: none; background: #f2f7f2; }
+    .relation-option span { flex: 0 0 auto; color: var(--muted); font-size: 10px; }
     .relation-picked-chip { background: #f2f6f1; }
     .relation-picked-chip button { padding: 0 2px; border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; }
     .relation-empty { color: var(--muted); font-size: 11px; }
@@ -836,9 +840,11 @@
           <label for="relationSearch-${type}">${label}</label>
           <div class="relation-picker" data-relation-picker="${type}" data-excluded-id="${escapeHtml(excludedId || "")}">
             <input type="hidden" name="${type}" value="${escapeHtml((selected || []).join(", "))}">
-            <input id="relationSearch-${type}" type="search" autocomplete="off" placeholder="Szukaj po tytule lub ID…" aria-label="Szukaj ${label.toLocaleLowerCase()} po tytule lub ID">
             <div class="relation-picked" data-relation-picked></div>
-            <div class="relation-options" data-relation-options></div>
+            <div class="relation-search-wrap">
+              <input id="relationSearch-${type}" type="search" autocomplete="off" placeholder="Wpisz tytuł lub ID…" aria-label="Szukaj ${label.toLocaleLowerCase()} po tytule lub ID" aria-autocomplete="list" aria-controls="relationOptions-${type}" aria-expanded="false">
+              <div id="relationOptions-${type}" class="relation-options" data-relation-options role="listbox" hidden></div>
+            </div>
           </div>
         </div>`;
       }
@@ -848,7 +854,8 @@
         const selectedInput = picker.querySelector(`input[name="${type}"]`);
         const selected = splitList(selectedInput.value);
         const excludedId = picker.dataset.excludedId;
-        const query = picker.querySelector('input[type="search"]').value.trim().toLocaleLowerCase();
+        const searchInput = picker.querySelector('input[type="search"]');
+        const query = searchInput.value.trim().toLocaleLowerCase();
         const picked = picker.querySelector("[data-relation-picked]");
         picked.innerHTML = selected.length ? selected.map(id => {
           const task = state.tasks.find(item => item.id === id);
@@ -856,22 +863,37 @@
           return `<span class="relation-picked-chip">${escapeHtml(label)}<button type="button" data-relation-remove="${escapeHtml(id)}" aria-label="${escapeHtml(`Usuń relację ${id}`)}">×</button></span>`;
         }).join("") : '<span class="relation-empty">Brak wybranych zadań</span>';
 
-        const matches = state.tasks
+        const matches = query ? state.tasks
           .filter(task => task.id !== excludedId && !selected.includes(task.id))
-          .filter(task => !query || `${task.id} ${task.title}`.toLocaleLowerCase().includes(query))
-          .slice(0, 8);
+          .filter(task => `${task.id} ${task.title}`.toLocaleLowerCase().includes(query))
+          .slice(0, 8) : [];
         const options = picker.querySelector("[data-relation-options]");
-        const moreAvailable = state.loadIndex < state.batches.length;
+        const moreAvailable = query && state.loadIndex < state.batches.length;
         options.innerHTML = [
-          ...matches.map(task => `<button class="relation-option" type="button" data-relation-add="${escapeHtml(task.id)}"><strong>${escapeHtml(task.title)}</strong><span>${escapeHtml(task.id)}</span></button>`),
-          !matches.length ? `<span class="relation-empty">${query ? "Brak wyników w wczytanych paczkach." : "Brak innych wczytanych zadań."}</span>` : "",
+          ...matches.map(task => `<button class="relation-option" type="button" role="option" aria-selected="false" data-relation-add="${escapeHtml(task.id)}"><strong>${escapeHtml(task.title)}</strong><span>${escapeHtml(task.id)}</span></button>`),
+          query && !matches.length ? `<span class="relation-empty" role="option" aria-selected="false">Brak wyników w wczytanych paczkach.</span>` : "",
           moreAvailable ? `<button class="relation-search-more" type="button" data-relation-load-more${state.loading || state.saving ? " disabled" : ""}>Szukaj w kolejnej paczce (${state.batches.length - state.loadIndex} pozostało)</button>` : ""
         ].filter(Boolean).join("");
+        options.hidden = !query;
+        searchInput.setAttribute("aria-expanded", String(Boolean(query)));
       }
 
       function bindRelationPickers() {
         document.querySelectorAll("[data-relation-picker]").forEach(picker => {
-          picker.querySelector('input[type="search"]').addEventListener("input", () => renderRelationPicker(picker));
+          const searchInput = picker.querySelector('input[type="search"]');
+          searchInput.addEventListener("input", () => renderRelationPicker(picker));
+          searchInput.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+              searchInput.value = "";
+              renderRelationPicker(picker);
+            }
+          });
+          searchInput.addEventListener("blur", () => setTimeout(() => {
+            if (!picker.contains(document.activeElement)) {
+              searchInput.value = "";
+              renderRelationPicker(picker);
+            }
+          }, 120));
           picker.addEventListener("click", async event => {
             const add = event.target.closest("[data-relation-add]");
             const remove = event.target.closest("[data-relation-remove]");
@@ -882,6 +904,7 @@
               const selected = splitList(selectedInput.value);
               if (!selected.includes(add.dataset.relationAdd)) selected.push(add.dataset.relationAdd);
               selectedInput.value = selected.join(", ");
+              searchInput.value = "";
               renderRelationPicker(picker);
             } else if (remove) {
               selectedInput.value = splitList(selectedInput.value).filter(id => id !== remove.dataset.relationRemove).join(", ");
